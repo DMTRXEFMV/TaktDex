@@ -122,7 +122,7 @@ public class Panel extends Activity {
         root.addView(web);root.addView(notice);setContentView(root);
         WebSettings ws=web.getSettings();
         hands=new HandCamera(this,web,root);
-        ws.setUserAgentString(ws.getUserAgentString()+" DxEHands/2.0 DxEQuick/1");
+        ws.setUserAgentString(ws.getUserAgentString()+" DxEHands/2.0 DxEQuick/1 DxESleep/180");
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setAllowContentAccess(false);ws.setAllowFileAccess(false);
@@ -242,21 +242,31 @@ public class Panel extends Activity {
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         },650);
     }
+    private int lossSeconds;
     private void online(String title){
         if(resting||title==null)return;
         if("DxE Standby".equals(title)){rest();return;}
-        if("DxE Disconnected".equals(title)){energy.link(0);return;}
+        if("DxE Disconnected".equals(title)){
+            energy.link(0);
+            if(lossSeconds==180){
+                // A disconnected screen must not inherit idle dimming or expose the last task.
+                hands.suspend();brightness(-1f);notice.setVisibility(View.VISIBLE);
+                h.removeCallbacks(lost);h.postDelayed(lost,180000);
+            }
+            return;
+        }
         // The panel publishes a fresh title only after a successful authenticated state poll.
         String[] parts=title.split(" ");
-        boolean heartbeat=title.matches("TactDeck Online [0-6][0-3][0-4] [0-9]{1,3} (15|30|60) [01]");
+        boolean heartbeat=title.matches("TactDeck Online [0-6][0-3][0-4] [0-9]{1,3} (15|30|60|180) [01]");
         boolean styled=heartbeat||title.matches("TactDeck Online [0-6][0-3][0-4]");
         web.setKeepScreenOn(styled||"TactDeck Online".equals(title));
         if(!styled)return;
-        energy.link(1);sendHeat();
+        notice.setVisibility(View.GONE);energy.link(1);sendHeat();
         h.removeCallbacks(lost);
         if(heartbeat){
             brightness(Math.min(100,Math.max(3,Integer.parseInt(parts[3])))/100f);
-            h.postDelayed(lost,Integer.parseInt(parts[4])*1000L);
+            lossSeconds=Integer.parseInt(parts[4]);
+            h.postDelayed(lost,lossSeconds*1000L);
         }else brightness(-1f);
         String key=parts[2];
         SharedPreferences prefs=getSharedPreferences("local",0);
@@ -275,7 +285,7 @@ public class Panel extends Activity {
             if(key!=null&&key.length()==48&&key.equals(p.getString("session","")))rest();
             return;
         }
-        resting=false;h.removeCallbacks(lost);brightness(-1f);
+        resting=false;lossSeconds=0;h.removeCallbacks(lost);brightness(-1f);
         web.setVisibility(View.VISIBLE);
         if(foreground)web.onResume();
         if(intent.getBooleanExtra("monitor_wake",false))requestWake();

@@ -14,7 +14,8 @@ static class CodexStats {
     static readonly object gate=new object();
     static readonly StringComparer Paths=StringComparer.OrdinalIgnoreCase;
     static readonly Dictionary<string,Sample> samples=new Dictionary<string,Sample>(Paths);
-    static DateTime next=DateTime.MinValue;
+    static DateTime next=DateTime.MinValue,nextActive=DateTime.MinValue;
+    static Sample[] hot=new Sample[0];
     static string cache="null";
     static DeckConfig selected;
     static string[] previous=new string[0];
@@ -145,6 +146,7 @@ static class CodexStats {
             var file=new FileInfo(path);
             if(!file.Exists)return m;
             m.Modified=file.LastWriteTimeUtc.Ticks;
+            if(old!=null&&m.Modified==old.Modified&&file.Length==old.Length)return old;
             using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
                 m.Length=f.Length;
                 if(old!=null&&m.Modified==old.Modified&&m.Length==old.Length)return old;
@@ -158,7 +160,8 @@ static class CodexStats {
                 var id=MetaId.Match(meta);
                 m.Id=id.Success?id.Groups[1].Value:CodexCatalog.FileId(path);
                 FindTurn(f,m,old);
-                f.Position=Math.Max(0,m.Length-TailSize);
+                bool append=old!=null&&old.Modified>0&&old.Length<m.Length;
+                f.Position=Math.Max(append?Math.Max(0,old.Length-16384):0,m.Length-TailSize);
                 byte[] buf=new byte[(int)(m.Length-f.Position)];
                 int n=0,chunk;while(n<buf.Length&&(chunk=f.Read(buf,n,buf.Length-n))>0)n+=chunk;int end=n;
                 for(int i=n-1;i>=-1;i--){
@@ -183,7 +186,7 @@ static class CodexStats {
                     if(m.ContextMs>0&&m.LimitMs>0)break;
                 }
                 // A large tool response or an incomplete write can push a reading outside the tail.
-                if(old!=null&&m.Length>old.Length&&m.Length>TailSize){
+                if(append){
                     if(m.ContextMs==0){m.ContextMs=old.ContextMs;m.Used=old.Used;m.Capacity=old.Capacity;}
                     if(m.LimitMs==0){m.LimitMs=old.LimitMs;m.First=old.First;m.Second=old.Second;}
                 }
@@ -451,12 +454,32 @@ static class CodexStats {
         }
         ResumeTurns();
         cache=Compose(samples.Values,cfg,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),ref previous);
-        selected=cfg;next=DateTime.UtcNow.AddSeconds(5);
+        selected=cfg;next=DateTime.UtcNow.AddSeconds(5);nextActive=DateTime.UtcNow.AddMilliseconds(800);
+        // Keep the full database, titles, receipts and discovery off the one-second path.
+        var open=samples.Values.Where(x=>x.Modified>0&&!x.Worker&&!x.Compressed);
+        hot=open.OrderByDescending(x=>x.Activity).Take(10)
+            .Concat(open.Where(x=>cfg.Pins.Any(p=>p!=null&&Paths.Equals(p.File,x.Path))||
+                cfg.Tracker.Any(o=>o.Position>0&&!o.Hidden&&Paths.Equals(o.File,x.Path))||x.Turn==true).Take(32))
+            .Distinct().ToArray();
+    }
+    static void RefreshActive(DeckConfig cfg){
+        nextActive=DateTime.UtcNow.AddMilliseconds(800);
+        bool changed=false;var js=new JavaScriptSerializer();
+        for(int i=0;i<hot.Length;i++){
+            var old=hot[i];
+            var m=Scan(old.Path,js,old);
+            if(m==old||m.Modified<=0||m.Worker||m.Length<=old.Length||!Paths.Equals(m.Id,old.Id))continue;
+            m.Title=old.Title;m.Section=old.Section;m.Updated=old.Updated;
+            m.LocalThread=old.LocalThread;m.Unread=old.Unread;
+            samples[m.Path]=hot[i]=m;changed=true;
+        }
+        if(changed)cache=Compose(samples.Values,cfg,DateTimeOffset.UtcNow.ToUnixTimeSeconds(),ref previous);
     }
     public static string Read(DeckConfig cfg){
         lock(gate){
             try{
                 if(cfg!=selected||DateTime.UtcNow>=next)Update(cfg);
+                else if(DateTime.UtcNow>=nextActive)RefreshActive(cfg);
                 return cache;
             }catch{return "null";}
         }

@@ -5,6 +5,29 @@ using System.Reflection;
 using System.Windows.Forms;
 using System.Linq;
 internal sealed partial class StudioWindow {
+    internal void CheckSearch218(string folder){
+        Navigate(15);Application.DoEvents();
+        var box=page.Controls.Cast<Control>().SelectMany(row=>row.Controls.OfType<TextBox>()).First();
+        box.Text="usb";Application.DoEvents();
+        foreach(Control label in bar.Controls)if(label.Text==Environment.MachineName)label.Text="STUDIO";
+        using(var bmp=new Bitmap(Width,Height)){
+            DrawToBitmap(bmp,new Rectangle(Point.Empty,Size));bmp.Save(Path.Combine(folder,"search218.png"));
+        }
+        foreach(var h in settings218){
+            Open218(h);Application.DoEvents();
+            if(h.key=="rust"&&d.Instruments.Game==1)continue;
+            if(At218(page,Px(h.left+9),Px(h.top+10))==null)throw new Exception("Search target: "+h.label);
+        }
+        about217=0;
+        foreach(int detail in new[]{6,22,4,1}){
+            flightEditor=true;Navigate(detail);Application.DoEvents();
+            foreach(Control label in bar.Controls)if(label.Text==Environment.MachineName)label.Text="STUDIO";
+            using(var bmp=new Bitmap(Width,Height)){
+                DrawToBitmap(bmp,new Rectangle(Point.Empty,Size));bmp.Save(Path.Combine(folder,"suite218-"+detail+".png"));
+            }
+        }
+        Console.WriteLine("OK search 218 fields "+settings218.Length);
+    }
     internal void VerifyLayout(){
         foreach(int dpi in new[]{96,120,144,168}){
             SizeEditor(dpi,new Rectangle(0,0,3200,1800));
@@ -75,6 +98,9 @@ class Checks {
             Check(!read().unread,"desktop read clears dot without a new message or editing the log");
             write("UPDATE thread_read_receipts SET first_unread_turn='next';");
             File.AppendAllText(path,turn("task_started"));
+            System.Threading.Thread.Sleep(900);
+            var fast=js.Deserialize<Board>(CodexStats.Read(cfg)).tasks.Single();
+            Check(fast.busy==true&&fast.key==marked.key&&!fast.unread,"active scan sees new turn before catalog refresh");
             Check(!read().unread,"working status has priority over an old unread result");
             File.AppendAllText(path,turn("task_complete"));
             Check(read().unread,"completed task shows its unread result again");
@@ -203,6 +229,12 @@ class Checks {
         Check(!watch.Retry(second*90,false,true),"bounded retry");
         watch.Retry(second*91,true,true);watch.Sent(second*100);
         Check(watch.Retry(second*114,false,true),"success resets retry budget");
+        using(var self=System.Diagnostics.Process.GetCurrentProcess()){
+            string stamp="61230 "+self.Id+" "+self.StartTime.ToUniversalTime().Ticks;
+            Check(!DeckHost.PriorHostGone(stamp,61230)&&!DeckHost.PriorHostGone(stamp,61231)&&
+                !DeckHost.PriorHostGone("bad",61230)&&DeckHost.PriorHostGone("61230 2147483647 100",61230),
+                "only an exited owner of the recorded USB mapping may release it on a busy port");
+        }
         Check(DeckHost.MatchesBinding("UsbFfs tcp:39165 tcp:61820\r\n","tcp:39165 tcp:61820")&&
             !DeckHost.MatchesBinding("UsbFfs tcp:39165 tcp:61820","tcp:39165 tcp:6182"),"tunnel ports must match exactly");
         var old=DeckConfig.Initial(0);old.Scene=3;
@@ -525,6 +557,14 @@ class Checks {
         Application.EnableVisualStyles();
         string dir=Path.GetFullPath(args[0]);
         CheckDesk();CheckAmbient(dir);CheckSwitches(dir);CheckWorkday(dir);
+        DeckConfig.Config=Path.Combine(dir,"history-test.json");
+        var revisions=DeckConfig.Initial(0);
+        for(int i=0;i<7;i++){revisions.Accent=i;revisions.Save();}
+        revisions.Save();
+        Check(DeckConfig.Copies218().Select(f=>DeckConfig.Read(File.ReadAllText(f)).Accent).SequenceEqual(new[]{5,4,3,2,1}),"5 previous profile versions, identical saves skipped");
+        revisions.Monitor.Disconnect=180;revisions.Monitor.OutsideSeconds=200;
+        var timers=DeckConfig.Read(revisions.Json()).Monitor;
+        Check(timers.Disconnect==180&&timers.OutsideSeconds==200,"independent USB and Android timeout values");
         DeckConfig.Config=Path.Combine(dir,"test.json");
         var c=DeckConfig.Initial(0);
         c.Save();
@@ -856,6 +896,7 @@ class Checks {
                 }
                 Check(primary.Region==null&&center!=corner&&soft,"rounded button corners contain antialiased edge pixels");
             }
+            ui.CheckSearch218(dir);
             for(int i=0;i<10;i++){
                 ui.Navigate(i);Application.DoEvents();
                 using(var bmp=new Bitmap(ui.Width,ui.Height)){

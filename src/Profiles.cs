@@ -41,6 +41,7 @@ public sealed class InstrumentPage {
  public static InstrumentPage Make(string ids){return new InstrumentPage{Layout=2,Slots=ids.Select(c=>c-'0').ToArray()};}
 }
 public sealed class FlightDesk {
+ public bool NativeTelemetry {get;set;}
  public int Game {get;set;}
  public int[] Start {get;set;}
  public InstrumentPage[] Pages {get;set;}
@@ -222,11 +223,19 @@ public class DeckConfig {
         data.Validate();return data;
     }
     public static string Config=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DxE","profiles.json");
+    internal static string[] Copies218(){return Enumerable.Range(0,5).Select(i=>Config+".bak"+(i==0?"":i.ToString())).ToArray();}
     public void Save(){
         Validate();Directory.CreateDirectory(Path.GetDirectoryName(Config));
         string temp=Config+"."+Guid.NewGuid().ToString("N")+".tmp";
         File.WriteAllText(temp,Json(),new UTF8Encoding(false));
-        if(File.Exists(Config))File.Replace(temp,Config,Config+".bak");else File.Move(temp,Config);
+        if(File.Exists(Config)){
+            var copies=Copies218();
+            if(File.ReadAllText(Config)==File.ReadAllText(temp)){File.Delete(temp);return;}
+            for(int i=copies.Length-1;i>0;i--)if(File.Exists(copies[i-1]))try{
+                File.Copy(copies[i-1],copies[i],true);
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+            File.Replace(temp,Config,copies[0]);
+        }else File.Move(temp,Config);
     }
     public static DeckConfig Load(int initial){
         if(File.Exists(Config))return Read(File.ReadAllText(Config));

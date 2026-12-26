@@ -89,7 +89,7 @@ partial class DeckHost {
         live.Save();Publish(live);
     }
     internal static string LiveStatus(){return Status();}
-    internal static string Version(){return version==0?"2.17.1":GitHubUpdates.Version(version);}
+    internal static string Version(){return version==0?"2.18.0":GitHubUpdates.Version(version);}
     internal static void CheckUpdate(){if(github)GitHubUpdates.Check(cache,version,true);else Signal("Check");}
     internal static void CheckPhone(){AndroidUpdate.Requested=true;ThreadPool.QueueUserWorkItem(x=>Connect());}
     static void ShowEditor(int section=-1){
@@ -284,7 +284,7 @@ partial class DeckHost {
                 activate=true;
                 Device("reverse --no-rebind "+pair);
                 if(!MatchesBinding(Device("reverse --list"),pair)){mode=3;Usb("Не удалось открыть туннель USB");return;}
-                try{File.WriteAllText(BindingRecord(),port.ToString(CultureInfo.InvariantCulture));}catch{}
+                try{RecordBinding();}catch{}
                 handshake.Reset();Usb("Туннель USB готов");
             }
             long beat=Interlocked.Read(ref last);
@@ -438,6 +438,9 @@ partial class DeckHost {
                 if(path.Length==3&&path[0]=="GET"&&path[1]=="/state"){
                     body=state.TrimEnd('}')+",\"sound\":"+(paused?"null":master)+",\"mic\":"+(paused?"null":microphone)+",\"shots\":"+(paused?0:Transfers.Count)+",\"clips\":"+(paused?0:Transfers.VisibleTexts)+",\"changes\":"+Transfers.Changes+",\"privateLocked\":"+((Transfers.Locked||Workday.Silent)?"true":"false")+",\"actions\":"+(paused?"null":new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(PanelActions.State(current,revision)))+",\"back\":"+(paused?"null":new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(ExistingWindow.ReturnButton()))+",\"focus\":"+FocusSession.State()+",\"power\":"+PowerJson()+",\"build\":\""+build+"\",\"deck\":"+layoutJson+",\"game\":"+Games.Snapshot+",\"page\":\""+page+"\"}";status=200;if(Interlocked.Exchange(ref last,DateTime.UtcNow.Ticks)==0)PanelReady();
                 }else if(paused){status=403;
+                 }else if(path.Length==3&&path[0]=="GET"&&Regex.IsMatch(path[1],@"^/instruments/[13]/[0-9]{1,16}$")){
+                    var args=path[1].Split('/');
+                    body=Telemetry.Read(args[2]=="1"?1:3,long.Parse(args[3]),current.Instruments.NativeTelemetry);status=200;
                 }else if(path.Length==3&&path[0]=="GET"&&path[1]=="/instruments"){
                     body=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(Games.ReadFlight());status=200;
                 }else if(path.Length==3&&path[0]=="POST"&&DateTime.UtcNow.Ticks-Interlocked.Read(ref last)<50000000&&
@@ -606,7 +609,7 @@ partial class DeckHost {
         while(!done)try{var c=srv.AcceptTcpClient();ThreadPool.QueueUserWorkItem(x=>Serve(c));}catch{if(!done)Thread.Sleep(100);}
     }
     static void Exit(){
-        DailyStats.Flush(true);UnbindMonitor();done=true;tray.Visible=false;token="";srv.Stop();
+        DailyStats.Flush(true);UnbindMonitor();done=true;Telemetry.Retire(true);tray.Visible=false;token="";srv.Stop();
         try{if(serial!=""&&MatchesBinding(Device("reverse --list"),endpoint+" tcp:"+port))Device("reverse --remove "+endpoint);}catch{}
         tray.Dispose();
     }
@@ -783,7 +786,7 @@ partial class DeckHost {
                     }
                 }
                 if(tick%10==0)ThreadPool.QueueUserWorkItem(x=>DailyStats.Flush(false));
-                GpuMeter.Retire();Sample();if(++tick%2==0){RefreshHtml();CheckConfig();}if(tick%4==0&&(activate||configPending||DateTime.UtcNow.Ticks-Interlocked.Read(ref last)>40000000))ThreadPool.QueueUserWorkItem(x=>Connect());
+                Telemetry.Retire(paused||mode!=1||!current.Instruments.NativeTelemetry);GpuMeter.Retire();Sample();if(++tick%2==0){RefreshHtml();CheckConfig();}if(tick%4==0&&(activate||configPending||DateTime.UtcNow.Ticks-Interlocked.Read(ref last)>40000000))ThreadPool.QueueUserWorkItem(x=>Connect());
                 status.Text=tray.Text="TaktDex · "+Status();
             };
             if(verify){Environment.ExitCode=12;timer.Interval=50;}

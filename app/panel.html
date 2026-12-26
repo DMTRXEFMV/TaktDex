@@ -1038,7 +1038,7 @@ let handMode=0,handTicket='',handPractice='',handUntil=0,handSide=0,handZone=1,h
 let handTab=4,handChooser=false,handExtra=false,handCal=false,handSample={},handSpeed=[],handHold=0,handSkip=0,handDelay=0,handSeen=0;
 let awayVisible=false,awayTimer=0,handBlocked=false,awayScene=0;
 const handNames={palm:'Ладонь',v:'Два пальца V',fist:'Кулак',index:'Указательный вверх',thumb:'Большой вверх',two:'В кадре две руки',other:'Смените позу',zone:'Переместите кисть внутрь рамки',weak:'Измените наклон кисти',moved:'Рука сместилась',wrong:'Покажите выбранную руку',show:'Сначала покажите ладонь',distance:'Измените расстояние до камеры',touch:'Пауза после касания',timeout:'Время вышло',release:'Уберите руку',none:'Покажите ладонь',blocked:'Жесты приостановлены',armed:'Теперь покажите вторую позу',live:'Режим включён',starting:'Камера запускается…',unavailable:'Фронтальная камера или модель недоступна',denied:'Камера отключена · разрешение не выдано',retry:'Повторите запуск тренировки',heat:'Пауза из-за нагрева',off:'Камера выключена',presence:'Контроль присутствия',paused:'Пауза камеры',calibrate:'Покажите две разные позы по очереди',calWrong:'Смените руку или настройку руки',calibrated:'Рамка подобрана · можно её поправить'};
-const handPoses=['V','Кулак','Указательный','Большой вверх'],handPresets=[[300,400,350,350],[450,650,500,500],[800,1200,900,900]];
+const handPoses=['Два пальца V','Кулак','Указательный вверх','Большой вверх'],handPresets=[[300,400,350,350],[450,650,500,500],[800,1200,900,900]];
 const handDefault=()=>({area:[230,85,770,840],min:79,max:680,times:[300,500,350,350],repeat:800,empty:300,motion:120,delay:30,dim:65,buzz:true,gestures:true,away:false,scene:1});
 let hc=handDefault();
 const handKey=()=>'dxe212:'+d.profile+':'+d.active;
@@ -1079,7 +1079,7 @@ function handEnd(){
  document.querySelector('.fastbar [data-a="hands"]')?.classList.remove('listening')
 }
 function handStop(){
- handEnd();handNative('stop');
+ observation218=null;handEnd();handNative('stop');
  if(actMode==='hands'||actMode==='handPause')closeActions()
 }
 function quickCap(){return typeof navigator!=='undefined'&&/DxEQuick\/1\b/.test(navigator.userAgent)}
@@ -1106,10 +1106,50 @@ function cameraStart(){
  }
  closeActions();toast(handChoice()+' · запуск камеры')
 }
+let observation218=null,confirmDelete218=false
+const outcomes218=['Выключено','Владелец · продолжить работу','Другое лицо · предложить блокировку','Не уверен · повторить проверку','Никого · ждать','Камера недоступна','Несколько лиц · повторить','Не видно черт · проверьте свет','Ошибка хранилища или анализа']
+window.owner218=v=>{
+ if(!Array.isArray(v)||v.length<6)return
+ let rebuild=!observation218||v.slice(1,4).join()!==observation218.slice(1,4).join()||!!v[0]!==!!observation218[0]
+ observation218=v
+ if(actMode==='hands'&&handTab===3&&awaySide===2){
+  if(rebuild&&!panelHeld)drawHands()
+  else if(rebuild)setTimeout(()=>{if(actMode==='hands'&&handTab===3&&awaySide===2)drawHands()},180)
+  else if($('observe218'))$('observe218').textContent=ownerNote218()
+ }
+}
+function vTime218(){return observation218?.[6]?(observation218[6]/1000).toFixed(1):null}
+function ownerNote218(){
+ if(!observation218)return 'Нужен Android-клиент TaktDex 2.18.0'
+ let [code,stored,step,waiting,n,uncertain]=observation218
+ if(!hc.away)return 'Сначала включите «Отошёл» в «Режимах»'
+ if(step>=0)return (step+1)+' / 3 · '+['Смотрите прямо','Чуть повернитесь влево','Чуть повернитесь вправо'][step]+(waiting?' · жду кадр':code===6||code===7||code===4?' · '+outcomes218[code]:'')
+ if(!handMode&&code===5)return 'Ожидание запуска камеры'
+ return (outcomes218[code]||'—')+(n?' · замеров '+n+' · неясных '+uncertain+(vTime218()?' · '+vTime218()+' мс':''):'')
+}
+function ownerView218(button,training){
+ const [code,stored,step,waiting]=observation218||[0,0,-1,0]
+ let hint='Для регистрации включите «Отошёл» и нажмите «Проверить с камерой».'
+ let controls=''
+ if(step>=0){
+  controls=button('ownerTake',waiting?'Ждите…':'Сохранить ракурс',true)+button('ownerCancel','Отмена')
+  hint='В кадре должно быть одно лицо. При плохом освещении повторите ракурс. После третьего снимка сохранится только шаблон.'
+ }else if(confirmDelete218&&stored){
+  controls=button('ownerClear','Удалить шаблон')+button('ownerBack','Отмена')
+  hint='Удалить зашифрованный шаблон с этого устройства?'
+ }else if(observation218){
+  if(stored)controls+=button(code?'ownerOff':'ownerOn',code?'Выключить':'Включить',!!code)
+  if(training&&hc.away)controls+=button('ownerStart',stored?'Заменить':'Записать 3 ракурса',true)
+  if(stored)controls+=button('ownerForget','Удалить')
+  if(training)hint=stored?'Посмотрите в камеру. Меняйте освещение и ракурс, чтобы проверить результат.':'Нажмите «Записать 3 ракурса». Сохранится зашифрованный шаблон только на этом устройстве.'
+ }
+ return '<div style="background:#11171c;border-radius:1vw;padding:1.05vw;display:grid;gap:.65vw"><small>ВЛАДЕЛЕЦ · НАБЛЮДЕНИЕ</small><b id="observe218" style="font-size:1.4vw;color:var(--x)">'+esc(ownerNote218())+'</b><small>'+hint+'</small></div><div class="row">'+controls+'</div><small>Без блокировки Windows. Возможны ошибки, в том числе по фотографии. Кадры не сохраняются и не передаются.</small>'
+}
 function cameraInfo(){
  const temp=info?.power?.temp,t=handSample;
  const values=[hc.gestures?'Жесты включены':'Жесты выключены',hc.away?'Отошёл · '+(t.face?'лицо в кадре':'лицо не видно'):'Отошёл выключен'];
  if(hc.gestures&&t.fps)values.push('Анализ '+n1(t.fps/10)+'/с');
+ if(hc.away&&observation218?.[0])values.push(ownerNote218());
  if(temp>0)values.push(n1(temp/10)+' °C');
  return values.join('   ·   ')
 }
@@ -1206,8 +1246,8 @@ function drawHands(){
     '<small>Новый выбор действует только для режима «Отошёл».</small>'
  }else{
   const a=awayEdit,linked=!!a&&d.instruments?.Sync;
-  const tabs='<div class="row">'+button('awayPhone','Телефон',awaySide===0)+button('awayPc','Мониторы ПК',awaySide===1)+'</div>';
-  if(awaySide===1&&linked){
+  const tabs='<div class="row">'+button('awayPhone','Телефон',awaySide===0)+button('awayPc','Мониторы ПК',awaySide===1)+button('ownerOpen','Владелец',awaySide===2)+'</div>';
+  if(awaySide===2){body=tabs+ownerView218(button,training)}else if(awaySide===1&&linked){
    const slots=a.mode===2?[0,1]:[a.mode===4?1:0];
    body=tabs+'<div class="row">'+handSwitch('pcOn','Мониторы ПК','',a.pc,'eye')+handSwitch('gamePause','Пауза в игре','',a.pause,'eye')+'</div>'+
     pcField('Задержка ПК','wait',a.delays.map(t=>[t,t?t+' с':'Как на телефоне']),a.wait)+
@@ -1277,6 +1317,15 @@ function adjustHand(e){
 document.addEventListener('input',adjustHand);document.addEventListener('change',adjustHand);
 async function handControl(id){
  if(savingAway&&id!=='stopHand')return;
+ if(id==='ownerOpen'){awaySide=2;confirmDelete218=false;handNative('owner:status');return drawHands()}
+ if(id==='ownerForget'||id==='ownerBack'){confirmDelete218=id==='ownerForget';return drawHands()}
+ if(/^owner(Start|Take|Clear|On|Off|Cancel)$/.test(id)){
+  if(id==='ownerClear'&&!confirmDelete218)return
+  confirmDelete218=false
+  if(!handNative('owner:'+id.slice(5).toLowerCase()))toast('Проверьте камеру и режим «Отошёл»')
+  return
+ }
+ if(observation218?.[2]>=0&&id!=='stopHand')return toast('Завершите запись или нажмите «Отмена»')
  if(id==='awayPhone'||id==='awayPc'){awaySide=+(id==='awayPc');return drawHands()}
  if(id==='gamePause'&&awayEdit){awayEdit.pause=!awayEdit.pause;return drawHands()}
  if(id==='pcOn'&&awayEdit){awayEdit.pc=!awayEdit.pc;return drawHands()}
@@ -1340,7 +1389,7 @@ window.dxeHand=(code,progress,cmd,mode,ready,sample={})=>{
  const before=handMode;handMode=mode;handSample=sample;
  if(mode===2&&$('cameraInfo')&&actMode==='handPause')$('cameraInfo').textContent=cameraInfo();
  if(!mode){
-  handEnd();if(actMode==='hands')drawHands();
+  observation218=null;handEnd();if(actMode==='hands'){if(awaySide===2)handNative('owner:status');drawHands();}
   if(code!=='paused'&&(code!=='off'||before))toast(handNames[code]||'Камера выключена');return
  }
  if(document.hidden||!online||Date.now()-good>3150||mode===1&&actMode!=='hands')return handStop();
@@ -2731,25 +2780,57 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('pointerdown',()=>{panelHeld=true},{passive:true});
 for(const k of ['pointerup','pointercancel'])document.addEventListener(k,()=>{panelHeld=false},{passive:true});
-let route217=[],poll217=false,lastLap217=0
-setInterval(async()=>{
- if(poll217||!online||page!=='game'||!g||!g.instruments||demo217||document.hidden||awayVisible||![0,2].includes(desk217)||g.instruments[0]!==desk217+1)return
- poll217=true
- try{
- const a=JSON.parse(await api('instruments'))
- if(a&&g&&a[0]===desk217+1&&!demo217&&$('flight217')){
+let route217=[],lastLap217=0,flightSeq=0,flightStamp='',flightAt=0,flightMode=''
+function flightKey(){return [d?.rev,desk217,demo217].join('/')}
+function paintFlight218(a,seq,age){
+ const key=flightKey()
+ if(key!==flightStamp){route217=[];lastLap217=0;flightSeq=0}
+ flightStamp=key;flightSeq=seq
+ const tag=$('feed218'),before=g.instruments
  g.instruments=a
+ if(!a){
+  if(tag)tag.textContent='Нет данных · '+(desk217===0?'kRPC':'Dash')
+  route217=[];flightMode=''
+  if(before){for(let j=0;j<4;j++){let el=$('metric217'+j);if(el)el.lastChild.textContent='—'}
+   draw217(performance.now())}
+  return
+ }
+ const mode=seq?'Rust':'Файл'
+ if(tag&&(mode!==flightMode||performance.now()-flightAt>=450)){
+  tag.textContent=mode+' · '+(seq?'возраст на ПК '+age+' мс':'подключено')
+  flightAt=performance.now();flightMode=mode
+ }
  if(a[0]===3&&a.length>=12){
- if(a[3]<lastLap217)route217=[]
- lastLap217=a[3]
- let pt=[a[10],a[11]],prev=route217[route217.length-1]
- if(!prev||Math.hypot(prev[0]-pt[0],prev[1]-pt[1])>3)route217.push(pt)
- if(route217.length>2400)route217.shift()
+  if(a[3]<lastLap217)route217=[]
+  lastLap217=a[3]
+  let pt=[a[10],a[11]],prev=route217[route217.length-1]
+  if(!prev||Math.hypot(prev[0]-pt[0],prev[1]-pt[1])>3)route217.push(pt)
+  if(route217.length>2400)route217.shift()
  }
  draw217(performance.now())
+}
+let flightRunning218=false
+function scheduleFlight218(){
+ if(!flightRunning218&&online&&page==='game'&&[0,2].includes(desk217)&&!demo217&&!document.hidden){flightRunning218=true;setTimeout(flightPoll218,10)}
+}
+async function flightPoll218(){
+ let wait=350
+ try{
+  if(!online||page!=='game'||!g||!d?.instruments||demo217||document.hidden||offlineSleep||awayVisible||![0,2].includes(desk217)||!$('flight217'))return
+  const key=flightKey(),kind=desk217+1,seq=key===flightStamp?flightSeq:0,start=performance.now()
+  const current=()=>online&&page==='game'&&key===flightKey()&&!document.hidden&&!awayVisible&&$('flight217')
+  try{
+   const [id,age,a]=JSON.parse(await api('instruments/'+kind+'/'+seq))
+   if(!current())return
+   if(a&&a[0]!==kind)return
+   if(!id||seq!==id||age>100)paintFlight218(a,id,age)
+   wait=a?(id?Math.max(1,(heatLevel?50:16)-(performance.now()-start)):100):260
+  }catch{if(current())paintFlight218(null,0,-1)}
+ }finally{
+  if(online&&page==='game'&&!demo217&&!document.hidden&&!offlineSleep&&!awayVisible&&[0,2].includes(desk217)&&$('flight217'))setTimeout(flightPoll218,wait)
+  else flightRunning218=false
  }
- }catch{}finally{poll217=false}
-},120)
+}
 let ack217='',ackWait217=0
 function confirm217(){
  if(ack217===d.rev||Date.now()<ackWait217)return
@@ -2781,10 +2862,10 @@ const pages217='Орбита Старт Посадка Карта Навибол
 const navButton217=(op,label,on=false)=>'<button type="button" data-td217="'+op+'" style="background:'+(on?'#cefa68;color:#111':'#232934;color:#eee')+';padding:.65vw 1.15vw;border-radius:.9vw;font-size:1.55vw;white-space:nowrap">'+label+'</button>'
 function switch217(op){
  let x=d.instruments
- if(op==='demo')demo217=!demo217
+ if(op==='demo'){demo217=!demo217;route217=[];flightStamp=''}
  else if(op==='mode')nav217=(nav217+1)%4
  else if(op[0]==='p')tab217=+op.slice(1)
- else{desk217=+op;tab217=x.Start[desk217];demo217=false}
+ else{desk217=+op;tab217=x.Start[desk217];demo217=false;flightStamp='';route217=[];g.instruments=null}
  $('content').innerHTML=game()
 }
 function samples217(t){
@@ -2813,8 +2894,8 @@ function game(){
  let source=k===1?'Журнал · вручную':demo217?'ДЕМО · учебные данные':real?'USB · '+new Date().toLocaleTimeString():'Нет данных · '+(k===0?'kRPC':'телеметрия')
  let out='<div class="sbody">'+head+'<div style="flex:1;min-height:0;display:grid;grid-template-columns:'+cols+';grid-template-rows:1fr 1fr;gap:.8vw"><div style="position:relative;grid-row:1/3;grid-column:'+(p.Layout===1?3:1)+';overflow:hidden;border-radius:1.5vw;background:#09111c"><canvas id="flight217" width="800" height="420" style="position:absolute;width:100%;height:100%;inset:0"></canvas></div>'
  out+=p.Slots.map((id,j)=>'<div id="metric217'+j+'" style="display:flex;flex-direction:column;justify-content:space-between;min-width:0;background:#1a2028;border-radius:1.4vw;padding:1.3vw;overflow:hidden"><span style="font-size:1.65vw">'+labels217[k][id]+'</span><b style="font-size:2.55vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</b></div>').join('')
- out+='</div><div style="display:flex;align-items:center;gap:1vw;font-size:1.5vw;color:#cefa68">'+source+(k===1?'':navButton217('demo',demo217?'К источнику':'Демо',demo217))+(i===4?navButton217('mode',['Поверхность','Орбита','Цель','Манёвр'][nav217]):'')+'</div></div>'
- cancelAnimationFrame(frame217);frame217=requestAnimationFrame(draw217);return out
+ out+='</div><div style="display:flex;align-items:center;gap:1vw;font-size:1.5vw;color:#cefa68"><span id="feed218">'+source+'</span>'+(k===1?'':navButton217('demo',demo217?'К источнику':'Демо',demo217))+(i===4?navButton217('mode',['Поверхность','Орбита','Цель','Манёвр'][nav217]):'')+'</div></div>'
+ cancelAnimationFrame(frame217);frame217=requestAnimationFrame(draw217);scheduleFlight218();return out
 }
 function draw217(ms){
  const cv=$('flight217');if(!cv||page!=='game'||desk217===3||!online)return
@@ -2834,7 +2915,7 @@ function draw217(ms){
  let el=$('metric217'+j);el.style.color=p.Warn[j]&&v>=p.Warn[j]?'#ff9b60':'white'
  v=Number(v.toFixed(k===2&&id===3?2:Math.abs(v)<100?1:0))
  }else if(v===-999999||v==null){v='—';u=''}
- let b=$('metric217'+j).lastChild;b.textContent=v+' '+u;b.style.fontSize=Math.min(2.65,24/b.textContent.length)+'vw'
+ let b=$('metric217'+j).lastChild,val=v+' '+u;if(b.textContent!==val){b.textContent=val;b.style.fontSize=Math.min(2.65,24/val.length)+'vw'}
  })
  if(k===1){
  const x=d.instruments,ids=x.Visits.map((s,j)=>s?j:-1).filter(j=>j>=0)
@@ -3326,12 +3407,13 @@ function blockingDialog(){return toolView||dialogTask&&!(dialogMode==='details'&
 async function refreshAI(){
  if(page==='analytics')return refreshRanking();
  if(aiBusy||!online||(!tdNeedsChat()&&!['ai','tracker'].includes(page))||finger||pendingTask||blockingDialog()||Date.now()<nextAI)return;
- const revision=d.rev;aiBusy=true;nextAI=Date.now()+5100;
- try{const a=JSON.parse(await api('codex'));if(online&&d.rev===revision&&!finger&&!pendingTask&&!blockingDialog()){ai=a;checked=a&&a.checkedAt||Math.floor(Date.now()/1000)}}
+ const revision=d.rev;aiBusy=true;nextAI=Date.now()+((page==='tracker'||page==='ai')&&!document.body.classList.contains('saving')&&!nativeHot?850:5100);
+ let repaint=true;
+ try{const a=JSON.parse(await api('codex'));if(online&&d.rev===revision&&!finger&&!pendingTask&&!blockingDialog()){repaint=!a||!ai||a.checkedAt!==ai.checkedAt||JSON.stringify(ai)!==JSON.stringify(a);ai=a;checked=a&&a.checkedAt||Math.floor(Date.now()/1000)}}
  catch{if(!blockingDialog()&&!finger&&!pendingTask){ai=null;checked=0}}finally{
   aiBusy=false;
   if(tdNeedsChat())tdPaint();
-  if(!finger&&!pendingTask&&!blockingDialog()&&$('content')&&['ai','tracker'].includes(page))patchCards($('content'),page==='tracker'?tracker():stats()+(dialogMode==='week'?trackerWeek().detail||'':''))
+  if(repaint&&!finger&&!pendingTask&&!blockingDialog()&&$('content')&&['ai','tracker'].includes(page))patchCards($('content'),page==='tracker'?tracker():stats()+(dialogMode==='week'?trackerWeek().detail||'':''))
  }
 }
 
@@ -3463,7 +3545,7 @@ function shouldDim(p,at){
 function powerBeat(p,dim){
  beat=1-beat;
  const brightness=dim?Math.min(15,p.brightness):p.brightness;
- document.title='TactDeck Online '+d.accent+d.font+d.clock+' '+brightness+' '+p.loss+' '+beat
+ document.title='TactDeck Online '+d.accent+d.font+d.clock+' '+brightness+' '+(p.loss===180&&!navigator.userAgent.includes('DxESleep/180')?60:p.loss)+' '+beat
 }
 function heatMessage(status){
  if(!status)return;
@@ -4238,6 +4320,7 @@ async function tick(){
   if(fresh.power&&fresh.power.asleep){window.dxeStandby();return}
   const first=!d,was=online,changed=!d||fresh.deck.rev!==d.rev;
   if(!was)event216(first?'Панель подключена':'USB восстановлен');
+  if(!changed&&was&&page==='game'&&fresh.game&&flightStamp===flightKey()&&!demo217&&[0,2].includes(desk217))fresh.game.instruments=g?.instruments
   info=fresh;d=fresh.deck;g=fresh.game;online=true;good=Date.now();sync217();
    if((handMode||handStart)&&!handPulse())handStop();
    if(first){loadLock();page=lockedMode||restored()}
@@ -4273,7 +4356,7 @@ async function tick(){
    if(page==='art'&&!dim&&!ecoPause)backdrop();
    if(dim&&Date.now()<idleFrame)return;
    idleFrame=Date.now()+10000;metrics();clock();
-   if(page==='game'&&!panelHeld&&!mixerOpen&&!toolView)$('content').innerHTML=game();
+   if(page==='game'&&!panelHeld&&!mixerOpen&&!toolView&&(desk217===3||!$('flight217')))$('content').innerHTML=game();
    if(tdHome())tdPoll();
    if(!toolView&&!mixerOpen&&(tdNeedsChat()||page==='ai'||page==='tracker'||page==='analytics'))refreshAI()
   }
@@ -4285,7 +4368,7 @@ async function tick(){
 }
 document.addEventListener('visibilitychange',()=>{
  const v=document.querySelector('video');if(document.hidden){window.dxeConceal();if(handMode||handStart)handStop();closeActions();panelHeld=false;cancelTaskTap();if(v)v.pause();return}
- if(v&&playable())v.play().catch(()=>{});tick()
+ if(v&&playable())v.play().catch(()=>{});scheduleFlight218();tick()
 });
 setInterval(tick,1050);tick();
 </script></body></html>

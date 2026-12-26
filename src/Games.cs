@@ -193,7 +193,9 @@ static class Games {
         try{
             var f=new FileInfo(Path.Combine(Release.Root,"telemetry.json"));
             if(!f.Exists||f.Length>8192||DateTime.UtcNow-f.LastWriteTimeUtc>TimeSpan.FromSeconds(3))return null;
-            var a=new JavaScriptSerializer().Deserialize<double[]>(File.ReadAllText(f.FullName));
+            double[] a;
+            using(var file=new FileStream(f.FullName,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            using(var reader=new StreamReader(file))a=new JavaScriptSerializer().Deserialize<double[]>(reader.ReadToEnd());
             if(a==null||a.Length<10||a.Length>40||a.Any(x=>Double.IsNaN(x)||Double.IsInfinity(x)||Math.Abs(x)>1e15))return null;
             if((a[0]==1&&a.Length>=12)||(a[0]==3&&a.Length>=10))return a;
         }catch{}

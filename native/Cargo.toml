@@ -1,0 +1,12 @@
+[package]
+name = "taktdex-telemetry"
+version = "2.18.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[profile.release]
+strip = true
+lto = true
+opt-level = "s"
+panic = "abort"

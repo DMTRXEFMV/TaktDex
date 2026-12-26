@@ -15,6 +15,6 @@ try {
         $last=$clock.ElapsedMilliseconds
         $samples=@(3,([BitConverter]::ToSingle($data,244)*3.6),$data[302],([BitConverter]::ToUInt16($data,300)+1),-999999,$data[307],([int][BitConverter]::ToSingle($data,16)),-999999,([BitConverter]::ToSingle($data,292)),([BitConverter]::ToSingle($data,284)),([BitConverter]::ToSingle($data,232)),([BitConverter]::ToSingle($data,240)))
         [IO.File]::WriteAllText("$file.forza.tmp",($samples|ConvertTo-Json -Compress))
-        try { [IO.File]::Move("$file.forza.tmp",$file,$true) } catch [IO.IOException] {}
+        try { [IO.File]::Move("$file.forza.tmp",$file,$true) } catch [IO.IOException] {} catch [UnauthorizedAccessException] {}
     }
 } finally { $udp.Dispose() }

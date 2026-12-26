@@ -15,7 +15,17 @@ public class PresenceTest {
                 m.test=new int[w*h];b.getPixels(m.test,0,w,0,0,w,h);b.recycle();
                 long start=System.nanoTime();
                 for(int i=0;i<8;i++)if(p.visible(m)!=file.equals("portrait.jpg"))throw new AssertionError(file);
-                System.out.println("OK "+file+" ms="+((System.nanoTime()-start)/8000000));
+                long ms=(System.nanoTime()-start)/8000000;
+                if(file.equals("portrait.jpg")){
+                    Owner o=new Owner();
+                    if(!p.visible(m,o,1000)||o.testCount()!=1)throw new AssertionError("Owner sample");
+                    long t=System.nanoTime();
+                    for(int i=0;i<30;i++)if(!p.visible(m,o,2000+i*720))throw new AssertionError("Presence");
+                    System.out.println("Owner with detector ms="+(System.nanoTime()-t)/30000000);
+                    float[] blank=new float[128*128*3];
+                    if(Owner.descriptor(blank,new float[]{64,64,40,52,54,76,54})!=null)throw new AssertionError("Flat image");
+                }
+                System.out.println("OK "+file+" ms="+ms);
             }
         }
     }

@@ -14,7 +14,7 @@ internal sealed partial class StudioWindow {
             int j=i;B(page,labels[i],175+i*107,0,101,36,()=>{toolTab=j;Draw();},i==toolTab);
         }
         if(toolTab==0){
-            Toggle("Открывать шторку свайпом вверх от нижнего края",55,opt.Swipe,x=>opt.Swipe=x);
+            Toggle("Шторка · свайп снизу вверх",55,opt.Swipe,x=>opt.Swipe=x);
             L(page,"Кнопки   /   "+opt.Ribbon.Length+" из 12",5,102,370,34,11);
             B(page,"Вернуть 8 кнопок",509,101,195,34,()=>{opt.Ribbon=ToolOptions.Actions.Take(8).ToArray();Draw();});
             for(int i=0;i<opt.Ribbon.Length;i++){
@@ -36,7 +36,7 @@ internal sealed partial class StudioWindow {
         }else if(toolTab==1){
             var devices=SessionMixer.Inputs();
             if(!devices.ContainsKey(opt.Input))devices[opt.Input]="Выбранный микрофон недоступен";
-            L(page,"Вход Windows   /   микрофон",5,53,695,35,12);
+            L(page,"Микрофон   /   вход Windows",5,53,695,35,12);
             Select(devices.Values.ToArray(),Array.IndexOf(devices.Keys.ToArray(),opt.Input),5,98,698,i=>opt.Input=devices.Keys.ElementAt(i));
             L(page,"Кнопка отключает выбранный вход во всех приложениях. Индикатор уровня использует системный измеритель. TaktDex не записывает звук.",5,143,698,67,10,true);
             Toggle("Показывать обложку в мини-плеере",229,opt.Covers,x=>opt.Covers=x);

@@ -19,6 +19,14 @@ jobs:
           persist-credentials: false
       - name: Check feature map before local regeneration
         run: node tools/functions.cjs --check
+      - name: Check telemetry helper
+        working-directory: native
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE) { exit 1 }
+          cargo clippy --locked --all-targets -- -D warnings
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked
       - name: Compile desktop host, launcher and packaging tool
         shell: pwsh
         run: ./build.ps1

@@ -22,10 +22,11 @@ public class MonitorOptions {
     public int Night {get;set;}
     public int Disconnect {get;set;}
     public int OutsideSeconds {get;set;}
-    public static readonly int[] Timeouts={10,30,60,120,300};
+    public static readonly int[] LossTimes={15,30,60,180};
+    public static readonly int[] Timeouts={10,30,60,120,200,300};
     public MonitorOptions(){Wake=ExitSleep=Lock=Suspend=ResumePage=DimIdle=true;Day=80;Night=20;Disconnect=30;OutsideSeconds=10;}
     public void Validate(){
-        if(Day<5||Day>100||Night<5||Night>100||!new[]{15,30,60}.Contains(Disconnect)||!Timeouts.Contains(OutsideSeconds))
+        if(Day<5||Day>100||Night<5||Night>100||!LossTimes.Contains(Disconnect)||!Timeouts.Contains(OutsideSeconds))
             throw new FormatException("Проверьте яркость и время ожидания.");
     }
     public int Brightness(int hour,bool warm){
@@ -135,15 +136,35 @@ partial class DeckHost {
     internal static bool MatchesBinding(string list,string pair){
         return Regex.IsMatch(list,@"(?m)(?:^|[ \t])"+Regex.Escape(pair)+@"[ \t]*\r?$");
     }
+    static void RecordBinding(){
+        using(var p=System.Diagnostics.Process.GetCurrentProcess()){
+            string record=BindingRecord(), host=port.ToString(CultureInfo.InvariantCulture);
+            File.WriteAllText(record,host);
+            File.WriteAllText(record+".owner",host+" "+p.Id+" "+p.StartTime.ToUniversalTime().Ticks);
+        }
+    }
+    internal static bool PriorHostGone(string record,int expected){
+        var parts=record.Split(' ');
+        int portId,pid;long ticks;
+        if(parts.Length!=3||!Int32.TryParse(parts[0],out portId)||portId!=expected||
+           !Int32.TryParse(parts[1],out pid)||pid<=0||!Int64.TryParse(parts[2],out ticks)||ticks<=0)return false;
+        try{
+            using(var p=System.Diagnostics.Process.GetProcessById(pid))
+                return p.StartTime.ToUniversalTime().Ticks!=ticks;
+        }catch(ArgumentException){return true;}catch{return false;}
+    }
     static bool ReclaimBinding(string list){
         // Reclaim only a tunnel previously created on this PC for this device after an unclean exit.
         try{
             int old;
             if(!Int32.TryParse(File.ReadAllText(BindingRecord()),out old)||old<1024||old>65535||
                !MatchesBinding(list,endpoint+" tcp:"+old))return false;
-            if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==old))return false;
+            if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==old)&&
+               !PriorHostGone(File.ReadAllText(BindingRecord()+".owner"),old))return false;
             if(!MatchesBinding(Device("reverse --list"),endpoint+" tcp:"+old))return false;
-            Device("reverse --remove "+endpoint);Usb("Снят старый туннель TaktDex");return true;
+            Device("reverse --remove "+endpoint);
+            if(MatchesBinding(Device("reverse --list"),endpoint+" tcp:"+old))return false;
+            Usb("Снят старый туннель TaktDex");return true;
         }catch{return false;}
     }
     static readonly MonitorState power=new MonitorState();

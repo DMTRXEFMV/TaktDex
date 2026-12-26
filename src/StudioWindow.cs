@@ -294,8 +294,8 @@ internal sealed partial class StudioWindow : Form {
           Input(x.Notes[visit217]??"",365,302,327,90,v=>x.Notes[visit217]=v);
           for(int i=2;i<8;i++){int j=i;L(page,names[i],5+(i-2)*116,352,110,30,9,true);Input(x.Inventory[i].ToString(),5+(i-2)*116,384,107,8,v=>{int n;if(int.TryParse(v,out n)&&n>=0)x.Inventory[j]=n;});}
         }else{
-          L(page,k==0?"KSP 1   /   kRPC · локальный мост":"Автогонки   /   локальная телеметрия",5,308,680,38,12);
-          L(page,"Без источника на телефоне доступен режим «Демо». Нажмите на прибор, чтобы изменить его. Стрелки меняют порядок.",5,352,674,74,10,true);
+          Toggle("Телеметрия Rust · KSP 1 и Forza Motorsport",310,x.NativeTelemetry,v=>x.NativeTelemetry=v);
+          L(page,(k==0?"KSP 1 · kRPC 0.5.4 · localhost:50000":"Forza Motorsport · Dash · 127.0.0.1:20777")+"\n"+(x.NativeTelemetry?"Приёмник работает при открытых приборах. Остановите прежний мост.":"Источник — telemetry.json. При отсутствии игры выберите «Демо» на панели."),5,356,674,74,10,true);
         }
     }
     void MoveCard(InstrumentPage p,int delta){
@@ -386,15 +386,11 @@ internal sealed partial class StudioWindow : Form {
       for(int i=0;i<4;i++){int j=i;B(page,labels[i],5+i*175,0,169,38,()=>{about217=j;Draw();},about217==i);}
       if(about217==0){UpdateView();return;}
       if(about217==1){
-        L(page,"2.17.1   /   «Отошёл» на телефоне и ПК",5,64,692,52,13);
-        L(page,"Свой файл для мониторов, общие настройки по USB и журнал показа. Сохранены игровые приборы и навибол KSP 1.",5,122,670,85,11,true);
+        L(page,"2.18.0   /   Телеметрия и «Владелец»",5,64,692,52,13);
+        L(page,"Игровые приборы на Rust, поиск параметров и локальная проверка владельца без блокировки Windows.",5,122,670,85,11,true);
         L(page,"2.16.0   /   Живые заставки на мониторах и раскладки",5,242,680,50,12);
       }else if(about217==2){
-        var file=DeckConfig.Config+".bak";
-        L(page,File.Exists(file)?"Предыдущая копия профиля   /   "+File.GetLastWriteTime(file).ToString("g"):"Предыдущей копии пока нет",5,66,683,45,12);
-        if(File.Exists(file))B(page,"Вернуть предыдущий профиль",5,142,355,43,()=>{
-          try{var prev=DeckConfig.Read(File.ReadAllText(file));if(MessageBox.Show(this,"Заменить настройки панели предыдущей копией? Игровые клавиши останутся текущими.","TaktDex",MessageBoxButtons.YesNo)==DialogResult.Yes){apply(prev,games);Close();}}catch(Exception e){Say(e.Message);}
-        });
+        History218();
       }else{
         L(page,"TaktDex   /   DMTRXEFMV     ·     MIT",5,63,680,50,15);
         string[] links={"https://github.com/DMTRXEFMV","https://dmtrxefmv.github.io/","https://github.com/DMTRXEFMV/TaktDex","https://github.com/DMTRXEFMV/TaktDex/issues"};
@@ -425,20 +421,13 @@ internal sealed partial class StudioWindow : Form {
     void Camera217(){
       var a=d.Instruments;
       Toggle("Задать скорость жестов с ПК",5,a.CameraOverride,v=>a.CameraOverride=v);
-      string[] names={"V","Кулак","Указательный вверх","Большой вверх"};
+      string[] names={"Два пальца V","Кулак","Указательный вверх","Большой вверх"};
       var times=Enumerable.Range(4,37).Select(v=>(v*50)+" мс").ToArray();
       for(int i=0;i<4;i++){int j=i;L(page,names[i],5,67+i*49,315,38,11);Select(times,a.Holds[j]/50-4,350,67+i*49,246,n=>a.Holds[j]=(n+4)*50);}
       Toggle("Вибрация при распознавании",277,a.Buzz,v=>a.Buzz=v);
-      L(page,"Скорость и вибрация применяются при следующем запуске камеры. Рамка, калибровка и разрешение остаются на телефоне.",5,352,672,77,10,true);
+      L(page,"После перезапуска камеры применятся скорость и вибрация. На панели в разделе «Отошёл» → «Владелец» можно проверить узнавание. Windows не блокируется.",5,352,672,77,10,true);
     }
-    void Find217(){
-      var field=Input("",5,2,690,55,v=>{});var list=new Panel{Bounds=R(5,55,697,400),AutoScroll=true,BackColor=back};page.Controls.Add(list);
-      Action refresh=()=>{ResetControls(list);int y=0;
-        string[] words={"кнопки приложения","приборы навибол ksp nms гонки","обои видео для телефона","лимиты контекст","версия автор разработчик история обновления","цвет шрифт","диагностика связь usb","температура заряд","камера жесты","экран","таймер","звук микрофон","рабочий экран","проекты","свой файл фото видео заставка ПК яркость задержка уход","поиск","домой","панель","мониторы расписание наборы","жесты и уход","codex","система","скорость распознавания вибрация камера"};
-        for(int i=0;i<words.Length;i++){int j=i;if((pages[i]+" "+words[i]).ToLowerInvariant().Replace('ё','е').Contains(field.Text.ToLowerInvariant().Trim().Replace('ё','е'))){B(list,pages[i]+"   /   "+words[i],0,y,660,38,()=>{flightEditor=j==1;Navigate(j);});y+=44;}}
-      };field.TextChanged+=(s,e)=>refresh();refresh();if(IsHandleCreated)BeginInvoke((Action)(()=>{if(!field.IsDisposed)field.Focus();}));
-    }
-void Game(){
+    void Game(){
         var available=games.Maps;
         if(available.Count>0)Select(available.Select(g=>g.Title).ToArray(),game,5,3,288,i=>{game=i;Draw();});
         else L(page,"Добавьте первую игру",5,0,292,40);
@@ -649,14 +638,14 @@ void Game(){
         B(page,"Перезагрузить",470,76,234,40,DeckHost.RebootPhone);
         SmallSwitch("Режим «Монитор»",5,134,o.Enabled,x=>o.Enabled=x);
         L(page,"Вне панели",369,134,150,35,10,true);
-        Select(new[]{"10 секунд","30 секунд","1 минута","2 минуты","5 минут"},Array.IndexOf(MonitorOptions.Timeouts,o.OutsideSeconds),530,134,174,i=>o.OutsideSeconds=MonitorOptions.Timeouts[i]);
+        Select(new[]{"10 секунд","30 секунд","1 минута","2 минуты","3 мин 20 с","5 минут"},Array.IndexOf(MonitorOptions.Timeouts,o.OutsideSeconds),530,134,174,i=>o.OutsideSeconds=MonitorOptions.Timeouts[i]);
         SmallSwitch("Будить при запуске и по USB",5,187,o.Wake,x=>o.Wake=x);
         SmallSwitch("Гасить при выходе и выкл. ПК",369,187,o.ExitSleep,x=>o.ExitSleep=x);
         SmallSwitch("При блокировке ПК через 15 с",5,230,o.Lock,x=>o.Lock=x);
         SmallSwitch("Синхронизировать со сном ПК",369,230,o.Suspend,x=>o.Suspend=x);
         SmallSwitch("Вернуться к прошлой вкладке",5,273,o.ResumePage,x=>o.ResumePage=x);
         L(page,"Потеря USB",369,273,150,35,10,true);
-        Select(new[]{"15 секунд","30 секунд","60 секунд"},Array.IndexOf(new[]{15,30,60},o.Disconnect),530,273,174,i=>o.Disconnect=new[]{15,30,60}[i]);
+        Select(new[]{"15 секунд","30 секунд","60 секунд","3 минуты"},Array.IndexOf(MonitorOptions.LossTimes,o.Disconnect),530,273,174,i=>o.Disconnect=MonitorOptions.LossTimes[i]);
         var steps=Enumerable.Range(1,20).Select(i=>i*5).ToArray();
         string[] pct=steps.Select(i=>i+" %").ToArray();
         L(page,"Яркость днём",5,326,171,34,10,true);
@@ -688,8 +677,8 @@ void Game(){
             }catch{Say("Откройте %LOCALAPPDATA%\\DxE\\updates.log");}
         });
         android=L(page,"",5,196,692,47,11);B(page,"Проверить APK по USB",5,247,313,40,DeckHost.CheckPhone);
-        L(page,"Состав 2.17.1",5,297,690,37,12);
-        L(page,"Windows и интерфейс панели 2.17.1. Android 2.17.0 остаётся совместимым.",5,338,690,64,10,true);
+        L(page,"Состав 2.18.0",5,297,690,37,12);
+        L(page,"Windows и Android 2.18.0. Регистрация владельца доступна только на обновлённом устройстве.",5,338,690,64,10,true);
         Toggle("Отложить перезапуск во время игры",412,d.WaitGame,x=>d.WaitGame=x);
     }
     void StylePage(){

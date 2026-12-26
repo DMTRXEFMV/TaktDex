@@ -63,7 +63,7 @@ internal sealed partial class StudioWindow {
         L(page,"Жест",5,112,150,29,9,true);
         L(page,"Действие · "+PanelBindings.ContextNames[gestureContext],162,112,229,29,9,true);
         L(page,"Только в приложении · EXE",408,112,230,29,9,true);
-        string[] gestures={"Два пальца V","Кулак","Указательный","Большой вверх"};
+        string[] gestures={"Два пальца V","Кулак","Указательный вверх","Большой вверх"};
         for(int i=0;i<4;i++){
             int index=i,y=145+42*i;
             L(page,gestures[i],5,y,148,34,10);

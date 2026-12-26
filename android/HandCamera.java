@@ -21,6 +21,7 @@ final class HandCamera {
     private final HandGate gate=new HandGate();
     private Worker active;
     private HandWindow preview;
+    private final Owner observer;
     private final AwayGate absence=new AwayGate();
     private HandSettings.Calibration calibration;
     private volatile HandSettings cfg=gate.settings;
@@ -50,7 +51,7 @@ final class HandCamera {
     private int frames,detected,previews,crops;
     private long started;
     HandCamera(Panel owner,WebView web,FrameLayout root){
-        this.owner=owner;this.web=web;this.root=root;
+        this.owner=owner;observer=new Owner(owner);this.web=web;this.root=root;
     }
     private static long now(){return SystemClock.elapsedRealtime();}
     boolean cameraActive(){return active!=null && pauseUntil==0;}
@@ -84,7 +85,7 @@ final class HandCamera {
     void stop(String reason){
         waiting=false;generation++;ui.removeCallbacks(watch);
         pauseUntil=0;resumeLive=false;calibration=null;ui.removeCallbacks(resume);
-        absence.reset();away(false);presenceBeat(0,0,true);
+        observer.reset();absence.reset();away(false);presenceBeat(0,0,true);
         if(active!=null){active.shutdown();active=null;}
         if(preview!=null){preview.setImageDrawable(null);root.removeView(preview);preview=null;}
         gate.cancel(now());notifyPage(reason,0,-1);
@@ -109,10 +110,15 @@ final class HandCamera {
             ",preview:"+(previews*10000L/ms)+",span:"+span+",target:"+gate.target+",face:"+haveFace+
             ",left:"+Math.max(0,pauseUntil-now())+"})",null);
     }
+    private void reportOwner(){
+        if(!owner.isDestroyed())web.evaluateJavascript("window.owner218&&window.owner218("+observer.summary(active!=null&&cfg.away>0)+")",null);
+    }
     boolean command(String arg){
+        if("owner:status".equals(arg)){reportOwner();return true;}
         if("stop".equals(arg)){stop("off");return true;}
         if(arg.matches("ping3:[01][01]:[a-f0-9]{32}:[a-f0-9]{0,32}:[a-f0-9]{0,32}")){
             beat=now();
+            if(observer.active())reportOwner();
             if(!context.equals(arg)){generation++;gate.cancel(beat);context=arg;}
             blocked=arg.charAt(6)=='1';direct=arg.charAt(7)=='1';
             return true;
@@ -132,6 +138,7 @@ final class HandCamera {
         if(arg.startsWith("config:")&&(active==null||practice)&&pauseUntil==0){
             try{
                 cfg=HandSettings.parse(arg.substring(7));gate.settings=cfg;
+                if(cfg.away==0)observer.reset();
                 if(preview!=null){preview.settings=cfg;preview.invalidate();}
                 generation++;gate.cancel(now());return true;
             }catch(IllegalArgumentException ex){return false;}
@@ -139,6 +146,10 @@ final class HandCamera {
         // Physical interaction and an explicit choice on this phone are required on every start.
         if(now()-touch>1100||!visible()||now()-beat>3000||hot)return false;
         touch=-10000;
+        if(arg.startsWith("owner:")){
+            boolean ok=observer.command(arg,active!=null&&practice&&cfg.away>0);
+            reportOwner();return ok;
+        }
         if(arg.matches("pause:(5|15|60)")&&active!=null&&!practice){
             long until=now()+60000L*Integer.parseInt(arg.substring(6));
             stop("paused");pauseUntil=until;
@@ -164,7 +175,7 @@ final class HandCamera {
             }else begin();
             return true;
         }
-        if("live".equals(arg)&&active!=null&&practice&&frames>0&&(cfg.gestures||cfg.away>0)){
+        if("live".equals(arg)&&active!=null&&practice&&!observer.enrolling()&&frames>0&&(cfg.gestures||cfg.away>0)){
             calibration=null;
             practice=false;preview.setImageDrawable(null);preview.setVisibility(View.GONE);
             generation++;gate.cancel(now());notifyPage("live",0,-1);return true;
@@ -203,6 +214,7 @@ final class HandCamera {
         if(gen!=generation||at<=touchedAt||now()-at>830)return;
         if(face!=null){
             haveFace=face;
+            reportOwner();
             if(!practice&&cfg.away>0){
                 boolean changed=absence.update(face,at,cfg.away);
                 if(changed)away(absence.away);
@@ -319,7 +331,7 @@ final class HandCamera {
                     boolean hands=practice||(!absent&&cfg.gestures);
                     boolean face=cfg.away>0&&at>=nextFace&&(deadline==0||!hands);
                     if(!hands&&!face){c.addCallbackBuffer(data);return;}
-                    if(face)nextFace=at+(warm?1250:absent?320:720);
+                    if(face)nextFace=at+(warm?1250:absent||observer.enrolling()?320:720);
                     lastGeneration=gen;
                     next=at+(warm?550:hands?90:275);
                     busy=true;
@@ -334,7 +346,7 @@ final class HandCamera {
                 if(closed.get())return;
                 model.frame=data;
                 if(face&&presence==null)presence=new Presence(HandModel.read(owner.getAssets().open("blaze_face_short_range.tflite")));
-                Boolean seen=face?presence.visible(model):null;
+                Boolean seen=face?presence.visible(model,observer,at):null;
                 HandModel.Result r=hands?model.detect(at,follow):null;
                 if(!closed.get())ui.post(()->{
                     try{accept(this,r,at,gen,seen);}finally{busy=false;}

@@ -1,12 +1,22 @@
 [package]
 name = "taktdex-telemetry"
-version = "2.18.0"
+version = "2.19.0"
 edition = "2021"
 publish = false
 license = "MIT"
+
+[lib]
+name = "taktdex_core"
+crate-type = ["cdylib"]
 
 [profile.release]
 strip = true
 lto = true
 opt-level = "s"
 panic = "abort"
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+memchr = "2.8.4"
+regex-lite = "0.1.9"
+serde_json = "1"

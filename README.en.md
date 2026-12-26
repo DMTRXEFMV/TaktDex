@@ -5,34 +5,36 @@
 **Turn an Android phone or tablet into a USB touch controller for Windows**
 
 [![Build and test](https://github.com/DMTRXEFMV/TaktDex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/DMTRXEFMV/TaktDex/actions/workflows/checks.yml)
-[![Release 2.18.0](https://img.shields.io/badge/TaktDex-2.18.0-d1fb62?labelColor=1b2029)](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.18.0)
+[![Release 2.19.0](https://img.shields.io/badge/TaktDex-2.19.0-d1fb62?labelColor=1b2029)](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.19.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-d1fb62?labelColor=1b2029)
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-d1fb62?labelColor=1b2029)
 [![MIT](https://img.shields.io/badge/license-MIT-d1fb62?labelColor=1b2029)](LICENSE)
 
 [Русский](README.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
-[![TaktDex · A touch controller for Windows](docs/images/hero-en.png)](docs/PANEL-216.md)
+[![TaktDex · A touch controller for Windows](docs/images/hero-en.png)](docs/PANEL-219.md)
 
 **[Download for Windows](https://github.com/DMTRXEFMV/TaktDex/releases/latest/download/DxE-Setup.exe)** · **[Download APK](https://github.com/DMTRXEFMV/TaktDex/releases/latest/download/DxE.apk)** · [All releases](https://github.com/DMTRXEFMV/TaktDex/releases)
 
 </div>
 
-> **Windows 2.18.0 · Android 2.18.0** · Screenshots use sample data. [Preview the UI](#offline-preview) or [build it locally](#build-and-connect). The app interface is in Russian.
+> **Windows 2.19.0 · Android 2.19.0** · Screenshots use sample data. [Preview the UI](#offline-preview) or [build it locally](#build-and-connect). The app interface is in Russian.
 
 Plug in a phone to open a project, check PC load or mute audio with a tap. Each PC stores its own shortcuts. Move the cable to a different computer and the phone loads that computer’s layout and name.
 
 The full-screen panel works over USB with stock Android. No root, custom firmware or Wi-Fi required. TaktDex provides dedicated controls and does not extend the Windows desktop.
 
-## What's new in TaktDex 2.18.0
+## What's new in TaktDex 2.19.0
 
-| Windows settings search | Optional on-device experiment |
+| Personal backgrounds | Performance on the panel |
 | --- | --- |
-| ![USB settings](docs/images/search-218.png) | ![Owner observation, disabled](docs/images/owner-218.png) |
+| [![Full-size clock above the cutout](docs/images/personal-219.png)](docs/PANEL-219.md) | [![USB stages, CPU and video metrics](docs/images/speed-219.png)](docs/PERFORMANCE.md) |
 
-Press **Ctrl+F** to jump to one of 34 controls or pin a favorite. Review up to five previous profiles. Set separate timeouts for Android and for losing the USB connection. Active Codex journals are checked about once per second while you view tasks.
+On both personal backgrounds the clock and date now sit above the camera cutout. The Windows Horizon screensaver prepares the next loop while the current frame remains visible. Its player process exits when you return.
 
-**Owner** compares a face against an encrypted template on the device. It only displays an estimate. Photos can fool it. It has no authority to lock or unlock Windows.
+Choose **Диагностика → Быстродействие** for a one-minute measurement. Compare memory and CPU with your previous run and see the USB handshake stages. Ctrl+F finds 35 controls. Profile history compares individual settings.
+
+Rust processes Codex events and quotas, Windows metrics, USB response encoding and camera frame preparation on Android. **Owner** lets you rate results locally. The estimate can be wrong and cannot lock or unlock Windows. [Measurements and limitations](docs/PERFORMANCE.md).
 
 ## Game instruments
 
@@ -48,7 +50,7 @@ When you step away, your phone triggers a **live screensaver on one or both moni
 
 [![Horizon · one synchronized animation across two displays](docs/images/horizon.jpg)](docs/PANEL-216.md)
 
-[Setup and controls in Russian](docs/PANEL-216.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.18.0) · [Tablet preview](docs/images/1024-layouts.png)
+[Setup and controls in Russian](docs/PANEL-216.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.19.0) · [Tablet preview](docs/images/1024-layouts.png)
 
 | Display settings | Six layouts |
 | --- | --- |
@@ -88,7 +90,7 @@ After a restart, the task tracker now continues searching older log blocks for t
 
 > Upgrades preserve profiles and settings. The updater uses the original filenames `DxE-Setup.exe`, `DxE.apk` and `DxE.deck`.
 
-[Setup guide in Russian](docs/FOCUS.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.18.0) · [Roadmap](ROADMAP.md)
+[Setup guide in Russian](docs/FOCUS.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.19.0) · [Roadmap](ROADMAP.md)
 
 ## Quick controls
 
@@ -104,7 +106,7 @@ Tap **Плеер** for playback controls and the title to switch sessions. Under
 
 **Music on a second monitor.** If you have [Phase Visualizer](https://github.com/DMTRXEFMV/Phase-Visualizer-Windows) installed, put a scene on the second display and switch tracks from your phone. TaktDex controls a compatible Windows player while Phase reacts to the audio. [Try both apps together](https://dmtrxefmv.github.io/?lang=en#together)
 
-Clipboard history and the screenshot gallery are **off by default**. Enable them separately under **Команды → Обмен**. Approve text on the PC one item at a time or opt in to automatic sharing of new copies for a specific phone. Keyboard-triggered Lightshot copies have their own switch. Turn history off before copying sensitive data. [Setup and limitations in Russian](docs/QUICK.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.18.0)
+Clipboard history and the screenshot gallery are **off by default**. Enable them separately under **Команды → Обмен**. Approve text on the PC one item at a time or opt in to automatic sharing of new copies for a specific phone. Keyboard-triggered Lightshot copies have their own switch. Turn history off before copying sensitive data. [Setup and limitations in Russian](docs/QUICK.md) · [Release notes](https://github.com/DMTRXEFMV/TaktDex/releases/tag/v2.19.0)
 
 ## Workday
 
@@ -142,7 +144,7 @@ Keep one hand on the mouse. Tap **Скрин** to select a region in [Lightshot]
 
 ### Optional gesture preview
 
-Install Android 2.18.0. The camera starts off. Tap the hand, choose **Жесты**, adjust your hand and region under **Рамка**, then tap **Проверить с камерой**. Training never executes commands. Once you explicitly enable gestures, hold a raised index finger for Lightshot, a fist for mute, a V for tasks awaiting attention, or a thumbs-up for recent windows. Remove your hand before repeating a command. To require an open palm first, turn off **Все четыре жеста без ладони** in Windows. Tap the highlighted hand and choose **Выключить** to stop or select a pause of 5, 15 or 60 minutes.
+Install Android 2.19.0. The camera starts off. Tap the hand, choose **Жесты**, adjust your hand and region under **Рамка**, then tap **Проверить с камерой**. Training never executes commands. Once you explicitly enable gestures, hold a raised index finger for Lightshot, a fist for mute, a V for tasks awaiting attention, or a thumbs-up for recent windows. Remove your hand before repeating a command. To require an open palm first, turn off **Все четыре жеста без ладони** in Windows. Tap the highlighted hand and choose **Выключить** to stop or select a pause of 5, 15 or 60 minutes.
 
 Processing runs locally on Android. Frames stay in memory. Configure bindings and foreground app filters per profile in **Режимы → Жесты и кнопки**. Long-press a task to link its chat. Recognition speed depends on the device. [Test method and limitations](docs/GESTURES.md).
 
@@ -308,7 +310,7 @@ Use Windows x64 with .NET Framework 4.8, stable Rust and Cargo, JDK 17 (`JAVA_HO
 .\app\DeckApp.exe --settings
 ```
 
-TaktDex for Windows 2.18.0 includes Android client 2.18.0. Showing local chat titles on the phone is optional and disabled by default. Custom labels take priority.
+TaktDex for Windows 2.19.0 includes Android client 2.19.0. Showing local chat titles on the phone is optional and disabled by default. Custom labels take priority.
 
 The Android build generates a local development signing key. An installed copy signed with a different key cannot be updated in place. If USB installation is disabled, copy the APK to the phone and confirm the install on the device. Do not share signing keys or your local profiles.
 

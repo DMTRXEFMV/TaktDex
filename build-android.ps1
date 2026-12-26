@@ -62,10 +62,11 @@ try {
     }
     New-Item 'lib','assets' -ItemType Directory | Out-Null
     foreach($abi in 'armeabi-v7a','arm64-v8a','x86','x86_64'){ Copy-Item "lite\jni\$abi" "lib\$abi" -Recurse }
+    & "$PSScriptRoot/tools/build-camera.ps1" -Out "$stage/lib"
     Copy-Item "$deps\palm_detection_lite.tflite","$deps\hand_landmark_lite.tflite","$deps\blaze_face_short_range.tflite" assets
     Copy-Item lite\LICENSE assets\TFLITE-LICENSE.txt
     Copy-Item api\LICENSE assets\TFLITE-API-LICENSE.txt
-    Invoke-BuildTool "$jdk\javac.exe" -encoding UTF-8 --release 8 -classpath "$androidJar;api\classes.jar;lite\classes.jar" -d classes "$src\Panel.java" "$src\Home.java" "$src\EnergyLog.java" "$src\HandCamera.java" "$src\HandPreview.java" "$src\HandModel.java" "$src\HandGate.java" "$src\HandSettings.java" "$src\HandWindow.java" "$src\AwayGate.java" "$src\Presence.java" "$src\Owner.java"
+    Invoke-BuildTool "$jdk\javac.exe" -encoding UTF-8 --release 8 -classpath "$androidJar;api\classes.jar;lite\classes.jar" -d classes "$src\Panel.java" "$src\Home.java" "$src\EnergyLog.java" "$src\HandCamera.java" "$src\HandPreview.java" "$src\HandModel.java" "$src\HandGate.java" "$src\HandSettings.java" "$src\HandWindow.java" "$src\AwayGate.java" "$src\Presence.java" "$src\Owner.java" "$src\Pixels219.java"
     Invoke-BuildTool "$jdk\javac.exe" -encoding UTF-8 --release 8 -classpath classes -d checks "$PSScriptRoot\tests\HandGateTest.java"
     Invoke-BuildTool "$jdk\java.exe" -cp "classes;checks" app.tactdeck.panel.HandGateTest
     Invoke-BuildTool "$jdk\jar.exe" cf code.jar -C classes .

@@ -68,6 +68,12 @@ final class HandModel implements AutoCloseable {
     }
     private void run(Interpreter net,Map<Integer,Object> output,int dim,float cx,float cy,float size,double angle){
         float a=(float)(size*Math.cos(angle)/dim),b=(float)(size*Math.sin(angle)/dim);
+        input.clear();
+        if(Pixels219.prepare(this,input,dim,cx,cy,a,b,false)){
+            input.limit(dim*dim*12);
+            net.runForMultipleInputsOutputs(new Object[]{input.slice().order(ByteOrder.nativeOrder())},output);
+            return;
+        }
         int k=0;
         for(int y=0;y<dim;y++){
             float u=(.5f-dim*.5f),v=y+u,xx=cx+a*u-b*v,yy=cy+b*u+a*v;

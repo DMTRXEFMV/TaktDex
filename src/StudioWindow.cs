@@ -19,8 +19,8 @@ internal sealed partial class StudioWindow : Form {
     Color back,nav,surface,ink,muted,accent;
     readonly Dictionary<string,Font> fonts=new Dictionary<string,Font>();
     readonly Timer timer=new Timer{Interval=1200};
-    readonly string[] pages={"Пульт","Игры","Заставки","Codex","О TaktDex","Оформление","Устройство","Питание","Режимы","Экраны","Сценарии","Команды","Конструктор","Пространства","Отошёл","Поиск настроек","Главная","Панель телефона","Мониторы ПК","Жесты и уход","Codex","Система","Камера"};
-    readonly string[] titles={"Быстрые действия","Игровые профили","Заставки","Codex","О TaktDex","Оформление","Устройство","Питание","Режимы","Экраны","Сценарии","Команды","Конструктор","Пространства","Отошёл","Поиск настроек","Главная","Панель телефона","Мониторы ПК","Жесты и уход","Codex","Система","Камера"};
+    readonly string[] pages={"Пульт","Игры","Заставки","Codex","О TaktDex","Оформление","Устройство","Питание","Режимы","Экраны","Сценарии","Команды","Конструктор","Пространства","Отошёл","Поиск настроек","Главная","Панель телефона","Мониторы ПК","Жесты и уход","Codex","Система","Камера","Быстродействие"};
+    readonly string[] titles={"Быстрые действия","Игровые профили","Заставки","Codex","О TaktDex","Оформление","Устройство","Питание","Режимы","Экраны","Сценарии","Команды","Конструктор","Пространства","Отошёл","Поиск настроек","Главная","Панель телефона","Мониторы ПК","Жесты и уход","Codex","Система","Камера","Быстродействие"};
     static Color C(string code){return ColorTranslator.FromHtml(code);}
     void ResetControls(Control ctrl){
         while(ctrl.Controls.Count>0){
@@ -51,6 +51,7 @@ internal sealed partial class StudioWindow : Form {
         connection.Text=DeckHost.LiveStatus();
         connection.Dot=true;connection.ForeColor=connection.Text=="Панель подключена"?(d.Light?C("#167553"):C("#85e5c4")):muted;
         if(tab==5&&lastMinute!=DateTime.Now.Minute&&clockPreview!=null){lastMinute=DateTime.Now.Minute;clockPreview.Invalidate();}
+        if(tab==23)Refresh219();
         if(tab==6){deviceSummary.Text=DeckHost.PhoneInfo;deviceStatus.Text=DeckHost.MonitorInfo;usb.Text=DeckHost.UsbSummary();}
         if(tab==2)videoStatus.Text=pcAwayPage?DisplayInfo():DeckHost.VideoStatus();
         if(tab==7)RefreshEnergyPage();
@@ -79,7 +80,7 @@ internal sealed partial class StudioWindow : Form {
         string[] groups={"Главная","Поиск   Ctrl+F","Панель телефона","Мониторы ПК","Жесты и уход","Codex","Игры и правила","Система","Диагностика","О TaktDex"};
         int[] glyphs={0,3,10,9,12,3,1,5,11,4};
         for(int i=0;i<menu217.Length;i++){
-            int j=menu217[i];bool active=j==tab||j==17&&(new[]{0,5,9,12}.Contains(tab)||tab==2&&!pcAwayPage)||j==18&&tab==2&&pcAwayPage||j==19&&new[]{8,14,22}.Contains(tab)||j==20&&new[]{3,10,13}.Contains(tab)||j==21&&new[]{7,11}.Contains(tab);
+            int j=menu217[i];bool active=j==tab||j==6&&tab==23||j==17&&(new[]{0,5,9,12}.Contains(tab)||tab==2&&!pcAwayPage)||j==18&&tab==2&&pcAwayPage||j==19&&new[]{8,14,22}.Contains(tab)||j==20&&new[]{3,10,13}.Contains(tab)||j==21&&new[]{7,11}.Contains(tab);
             var b=B(bar,groups[i],9,62+i*41+(i==9?9:0),183,38,()=>{if(j==1)flightEditor=true;Navigate(j);},active);
             b.Glyph=glyphs[i];b.BackColor=active?Mix(nav,ink,d.Light?.075f:.055f):nav;
             b.ForeColor=active?(d.Light?ink:accent):muted;
@@ -87,6 +88,8 @@ internal sealed partial class StudioWindow : Form {
         var rule=new Panel{Bounds=R(19,491,163,1),BackColor=Mix(nav,ink,.12f)};bar.Controls.Add(rule);
         L(bar,Environment.MachineName,20,500,176,32,10);
         connection=L(bar,"",20,534,177,28,8.5f,true);L(bar,"v"+DeckHost.Version()+"  ·  USB",20,566,172,26,9,true);
+        if(tab==6)B(this,"Быстродействие",570,19,192,35,()=>Navigate(23));
+        if(tab==23)B(this,"Устройство",588,19,174,35,()=>Navigate(6));
         if(tab==1)B(this,flightEditor?"К клавишам":"Приборы",588,19,174,35,()=>{flightEditor=!flightEditor;Draw();});
         if(tab==8)B(this,actionSettings?"К режимам":"Жесты и кнопки",588,19,174,35,()=>{actionSettings=!actionSettings;showHandLog=false;Draw();});
         L(this,actionSettings?"Жесты и кнопки":picking?"Запущенные программы":tab==0&&editingFlow?"Рабочий сценарий":tab==3&&editingSchedule?"Codex  /  План на день":tab==1&&flightEditor?"Конструктор игр":titles[tab],228,10,348,55,18);
@@ -99,7 +102,7 @@ internal sealed partial class StudioWindow : Form {
             feedback.Text=DeckConfig.Titles[d.Active]+"  /  Кнопка "+(slot+1).ToString("00")+"  ·  Выберите программу по названию или EXE";
             B(this,"Отмена",753,550,175,44,BackToDeck);
         }else B(this,tab==14?"Применить":"Сохранить",753,550,175,44,Save,true);
-        switch(tab){case 16:case 17:case 18:case 19:case 20:case 21:Hub217();break;case 22:Camera217();break;case 0:Deck();break;case 14:UnifiedAway();break;case 15:Find217();break;case 1:if(flightEditor)InstrumentsPage();else Game();break;case 2:Art();break;case 3:Codex();break;case 4:About217();break;case 5:StylePage();break;case 6:DevicePage();break;case 7:EnergyPage();break;case 8:if(actionSettings)ActionsPage();else ModePage();break;case 9:ScreenPage();break;case 10:DayPage();break;case 11:ToolsPage();break;case 12:DeskPage();break;case 13:SpacesPage();break;}
+        switch(tab){case 23:PerfPage219();break;case 16:case 17:case 18:case 19:case 20:case 21:Hub217();break;case 22:Camera217();break;case 0:Deck();break;case 14:UnifiedAway();break;case 15:Find217();break;case 1:if(flightEditor)InstrumentsPage();else Game();break;case 2:Art();break;case 3:Codex();break;case 4:About217();break;case 5:StylePage();break;case 6:DevicePage();break;case 7:EnergyPage();break;case 8:if(actionSettings)ActionsPage();else ModePage();break;case 9:ScreenPage();break;case 10:DayPage();break;case 11:ToolsPage();break;case 12:DeskPage();break;case 13:SpacesPage();break;}
         RefreshState();ResumeLayout(true);
         Invalidate(true);
     }
@@ -386,9 +389,9 @@ internal sealed partial class StudioWindow : Form {
       for(int i=0;i<4;i++){int j=i;B(page,labels[i],5+i*175,0,169,38,()=>{about217=j;Draw();},about217==i);}
       if(about217==0){UpdateView();return;}
       if(about217==1){
-        L(page,"2.18.0   /   Телеметрия и «Владелец»",5,64,692,52,13);
-        L(page,"Игровые приборы на Rust, поиск параметров и локальная проверка владельца без блокировки Windows.",5,122,670,85,11,true);
-        L(page,"2.16.0   /   Живые заставки на мониторах и раскладки",5,242,680,50,12);
+        L(page,"2.19.0   /   Быстродействие и плавный «Горизонт»",5,64,692,52,13);
+        L(page,"Заставка работает в отдельном процессе. В диагностике доступен замер за минуту. Rust обрабатывает события Codex, метрики, ответы USB и кадры камеры.",5,122,670,85,11,true);
+        L(page,"Свои фоны   /   Часы и дата над вырезом камеры",5,242,680,50,12);
       }else if(about217==2){
         History218();
       }else{
@@ -628,6 +631,29 @@ internal sealed partial class StudioWindow : Form {
         b.IsSwitch=true;b.Highlight=accent;b.ForeColor=ink;b.BackColor=back;
         b.AccessibleName=name;b.AccessibleRole=AccessibleRole.CheckButton;
         label.Cursor=Cursors.Hand;label.Click+=(s,e)=>b.PerformClick();
+    }
+    Caption[] perf219;
+    void Refresh219(){
+        if(perf219==null)return;
+        var rows=Performance219.Lines();
+        for(int i=0;i<rows.Length;i++)perf219[i].Text=rows[i];
+    }
+    void PerfPage219(){
+        perf219=new Caption[9];
+        B(page,"Замерить минуту",5,0,226,40,()=>{Performance219.Begin();Refresh219();},true);
+        perf219[0]=L(page,"",251,0,440,40,12);
+        L(page,"TaktDex   /   основной процесс Windows",5,53,693,25,9,true);
+        perf219[1]=L(page,"",5,80,690,36,13);
+        perf219[2]=L(page,"",5,116,690,28,9,true);
+        L(page,"Устройство   /   температура и видео за минуту",5,154,690,24,9,true);
+        perf219[3]=L(page,"",5,179,690,33,11);
+        L(page,"Связь   /   от начала подключения",5,220,690,24,9,true);
+        perf219[4]=L(page,"",5,246,698,38,10);
+        perf219[5]=L(page,"",5,283,698,30,10,true);
+        perf219[6]=L(page,"",5,318,698,31,10);
+        perf219[7]=L(page,"",5,351,698,50,10,true);
+        perf219[8]=L(page,"",5,403,698,48,9,true);
+        feedback.Text="Для замера видео откройте «Фон» на панели. Результаты остаются до выхода.";
     }
     void DevicePage(){
         var o=d.Monitor;

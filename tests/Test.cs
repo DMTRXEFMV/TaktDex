@@ -19,7 +19,7 @@ internal sealed partial class StudioWindow {
             if(At218(page,Px(h.left+9),Px(h.top+10))==null)throw new Exception("Search target: "+h.label);
         }
         about217=0;
-        foreach(int detail in new[]{6,22,4,1}){
+        foreach(int detail in new[]{6,22,4,1,23}){
             flightEditor=true;Navigate(detail);Application.DoEvents();
             foreach(Control label in bar.Controls)if(label.Text==Environment.MachineName)label.Text="STUDIO";
             using(var bmp=new Bitmap(Width,Height)){
@@ -448,6 +448,7 @@ class Checks {
         Check(plan.Index(1)==1&&plan.Index(0)==0&&plan.Items[0].Same(plan.Items[1]),"two independent options, identical movie can share its clock");
         var rects=AwayDesktop.Regions(new[]{new System.Windows.Rect(0,0,1920,1080),new System.Windows.Rect(-1920,-60,1920,1200)},30);
         Check(rects[0].Left==1950&&rects[1].Left==0&&rects[0].Top==60,"offset displays, negative origin and bezel");
+        Check(HorizonFilm.Select(false,0,1920)==2&&HorizonFilm.Select(true,0,3840)==3&&HorizonFilm.Select(true,1,3840)==5&&HorizonFilm.Select(false,0,3840)==6&&HorizonFilm.Select(true,2,5120)==7,"padded films selected by span, screen width and rate");
         var span=new System.Windows.Rect(0,0,3840,1080);
         Check(AwayDesktop.Frame(span,1920,1080,false,0).Left==960&&AwayDesktop.Frame(span,1920,1080,true,50).Top==-540&&AwayDesktop.Frame(span,3840,1080,true,75)==span,"span, contain and cover geometry");
         plan.Items[0].Kind=6;plan.Items[0].File="https://invalid.invalid/no.mp4";

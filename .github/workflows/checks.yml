@@ -58,4 +58,6 @@ jobs:
           $manager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
           & $manager 'platforms;android-33' 'build-tools;33.0.2'
           if ($LASTEXITCODE) { throw 'Android SDK setup failed' }
+          rustup target add armv7-linux-androideabi aarch64-linux-android i686-linux-android x86_64-linux-android
+          if ($LASTEXITCODE) { exit 1 }
           ./build-android.ps1 -Unsigned

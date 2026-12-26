@@ -8,6 +8,7 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$Platform,
     [string]$BuildTools,
+    [string]$HorizonDirectory,
     [string]$ScenesDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -55,6 +56,20 @@ try {
             if($src.Length -gt 32MB -or (Get-FileHash $src.FullName).Hash -ne $m.Groups[2].Value){throw "Unexpected media digest: $asset"}
             Copy-Item -LiteralPath $src.FullName -Destination $output.FullName -Force
             $hashes+=$m.Groups[2].Value.ToLowerInvariant()+"  $asset"
+        }
+    }
+    if ($HorizonDirectory) {
+        $films=Get-Content 'src/DisplayPlan.cs' -Raw
+        $names=[regex]::Matches(($films -split 'Files=\{')[1].Split('}')[0],'Horizon-[0-9]+x[0-9]+-[0-9]+\.mp4')
+        $digests=[regex]::Matches(($films -split 'Digest=\{')[1].Split('}')[0],'[0-9A-F]{64}')
+        if($names.Count -ne 6 -or $digests.Count -ne 8){throw 'Review horizon variants.'}
+        for($i=0;$i -lt $names.Count;$i++){
+            $asset=$names[$i].Value
+            $path=Join-Path $HorizonDirectory $asset
+            $digest=(Get-FileHash -LiteralPath $path).Hash
+            if($digest -ne $digests[$i+2].Value){throw "Unexpected film digest: $asset"}
+            Copy-Item -LiteralPath $path -Destination $output.FullName -Force
+            $hashes+=$digest.ToLowerInvariant()+"  $asset"
         }
     }
     $hashes | Set-Content "$output/SHA256SUMS.txt" -Encoding ascii

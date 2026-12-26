@@ -116,6 +116,14 @@ static class CodexStats {
             f.Position=start;
             int n=0,chunk,max=(int)Math.Min(m.Length-start,pos-start+512);
             while(n<max&&(chunk=f.Read(block,n,max-n))>0)n+=chunk;
+            var native=Core219.Scan(block,n,Math.Min(n,(int)(pos-start)),true);
+            if(native!=null){
+                if(native[0]>0){
+                    m.Phase=new[]{"","run","done","err","stop","ask"}[(int)native[0]];
+                    m.Turn=m.Phase=="run"||m.Phase=="ask";m.TurnAt=native[1];m.TurnCursor=0;return;
+                }
+                pos=start;continue;
+            }
             for(int i=Math.Min(n,(int)(pos-start))-1;i>=0;i--){
                 if(block[i]!=123||i>0&&block[i-1]!=10)continue;
                 var prefix=Encoding.UTF8.GetString(block,i,Math.Min(480,n-i));
@@ -138,6 +146,9 @@ static class CodexStats {
         if(m.Turn!=true)return m.Turn;
         long last=Math.Max(m.ContextMs/1000,m.TurnAt);
         return DateTimeOffset.UtcNow.ToUnixTimeSeconds()-last<1800?(bool?)true:null;
+    }
+    static Reading Window219(long[] row,int index){
+        return row[index]<=0?null:new Reading{minutes=(int)row[index],used=BitConverter.Int64BitsToDouble(row[index+1]),reset=row[index+2]<0?(long?)null:row[index+2]};
     }
     static Sample Scan(string path,JavaScriptSerializer js,Sample old){
         var m=new Sample{Path=path};
@@ -164,7 +175,11 @@ static class CodexStats {
                 f.Position=Math.Max(append?Math.Max(0,old.Length-16384):0,m.Length-TailSize);
                 byte[] buf=new byte[(int)(m.Length-f.Position)];
                 int n=0,chunk;while(n<buf.Length&&(chunk=f.Read(buf,n,buf.Length-n))>0)n+=chunk;int end=n;
-                for(int i=n-1;i>=-1;i--){
+                var native=Core219.Scan(buf,n,n,false);
+                if(native!=null){
+                    if(native[2]>0){m.ContextMs=native[2];m.Used=native[3];m.Capacity=native[4];}
+                    if(native[5]>0){m.LimitMs=native[5];m.First=Window219(native,6);m.Second=Window219(native,9);}
+                }else for(int i=n-1;i>=-1;i--){
                     if(i>=0&&buf[i]!=10)continue;
                     int len=end-i-1;end=i;
                     if(len<70||len>16384||buf[i+1]!=123)continue;
@@ -234,6 +249,12 @@ static class CodexStats {
             for(long pos=high;pos>0;){
                 long start=Math.Max(0,pos-chunk);
                 int n=ReadBlock(f,start,buf,(int)Math.Min(buf.Length,f.Length-start));
+                var match=Core219.Opening(buf,n,Math.Min(n,(int)(pos-start)),day,reset,best);
+                if(match!=null){
+                    if(match[0]<0)return 0;
+                    if(match[0]>0){used=BitConverter.Int64BitsToDouble(match[1]);return match[0];}
+                    pos=start;continue;
+                }
                 for(int i=Math.Min(n,(int)(pos-start))-1;i>=0;i--){
                     if(buf[i]!=123||i>0&&buf[i-1]!=10)continue;
                     int end=Array.IndexOf(buf,(byte)10,i,Math.Min(extra,n-i));
@@ -463,7 +484,7 @@ static class CodexStats {
             .Distinct().ToArray();
     }
     static void RefreshActive(DeckConfig cfg){
-        nextActive=DateTime.UtcNow.AddMilliseconds(800);
+        nextActive=DateTime.UtcNow.AddMilliseconds(420);
         bool changed=false;var js=new JavaScriptSerializer();
         for(int i=0;i<hot.Length;i++){
             var old=hot[i];

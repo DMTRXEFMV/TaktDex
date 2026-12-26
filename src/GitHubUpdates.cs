@@ -51,7 +51,12 @@ internal static class GitHubUpdates {
     internal static void Check(string cache,int current,bool manual){
         if(!cycle.Begin(manual))return;
         ThreadPool.QueueUserWorkItem(delegate{
-            cycle.Run(cache,current,()=>Download.Fetch(false,Record));
+            cycle.Run(cache,current,()=>manual?Download.Fetch(false,Record):Download.Background(current,()=>{
+                try{
+                    string file=Path.Combine(cache,Release.Name(current));
+                    return File.Exists(file)&&!File.Exists(file+".failed")&&Release.Verify(Release.Read(file),Magic)==current;
+                }catch{return false;}
+            },Record));
         });
     }
     internal static string Block(bool deferred,bool paused,bool game,bool editor,bool usbBusy,DateTime now,DateTime after){
@@ -97,6 +102,10 @@ internal sealed class UpdateCycle {
             trace("Check "+GitHubUpdates.Version(current)+" attempt "+(++attempt));
             byte[] data=fetch();
             downloading=false;
+            if(Object.ReferenceEquals(data,Download.Unchanged)){
+                failures=attempt=0;due=clock().AddHours(6);
+                Status=clock().ToLocalTime().ToString("HH:mm")+" · Установлена актуальная версия";return;
+            }
             trace("Verifying package");
             int candidate=Release.Verify(data,Release.PublicMagic);
             int next=GitHubUpdates.Stage(data,cache,current);

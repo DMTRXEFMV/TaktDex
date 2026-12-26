@@ -38,7 +38,7 @@ internal sealed partial class StudioWindow {
         if(displays.Length>1)p.Second=AwayDesktop.MonitorId(displays[1]);
         for(int i=0;i<displays.Length;i++)if(p.Active(i,displays.Length)){
             var x=p.Items[p.Index(i)];
-            if(x.Kind==5)HorizonFilm.Prepare(p.Mode==1&&displays.Length>1);
+            if(x.Kind==5)HorizonFilm.Prepare(p.Mode==1&&displays.Length>1,p.Rate,p.Mode==1?displays.Sum(t=>t.Bounds.Width):displays[i].Bounds.Width);
             if(x.Kind>=1&&x.Kind<=4){
                 var rate=p.Rate==1?"wide":"wide60";int id=Scenes.Ids[x.Kind-1];
                 System.Threading.ThreadPool.QueueUserWorkItem(_=>Scenes.Request(id,rate));
@@ -91,7 +91,7 @@ internal sealed partial class StudioWindow {
             SmallSwitch("Отдельное затемнение ночью",5,248,m.ByTime,b=>m.ByTime=b);
             if(opt.Kind==7)SmallSwitch("Случайный порядок",359,248,opt.Shuffle,b=>opt.Shuffle=b);
             FieldPair(300,"Частота штатных сцен",opt.Kind==7?"Смена фото":"Эффект поверх фона");
-            Select(new[]{"Авто","30 кадров/с","60 кадров/с"},m.Rate,5,330,332,j=>{m.Rate=j;ReadyFilm();}).Enabled=opt.Kind>=1&&opt.Kind<=4||opt.Effect>0;
+            Select(new[]{"Авто","30 кадров/с","60 кадров/с"},m.Rate,5,330,332,j=>{m.Rate=j;ReadyFilm();}).Enabled=opt.Kind>=1&&opt.Kind<=5||opt.Effect>0;
             if(opt.Kind==7){
                 int[] seconds={5,10,15,30,60,120,300};
                 Select(seconds.Select(z=>z+" с").ToArray(),Array.IndexOf(seconds,opt.Interval),359,330,342,j=>opt.Interval=seconds[j]);

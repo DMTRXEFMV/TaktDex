@@ -20,6 +20,8 @@ internal static class PublicReleaseTest {
         Check(Download.Allowed(new Uri(Download.Latest),false)&&Download.Allowed(new Uri(Download.Sdk),true),"HTTPS release sources");
         Check(!Download.Allowed(new Uri("http://github.com/x"),false)&&!Download.Allowed(new Uri("https://github.com.example.org/x"),false)
               &&!Download.Allowed(new Uri("https://github.com:1234/x"),false),"reject unrelated redirects");
+        var same=new Uri("https://github.com/DMTRXEFMV/TaktDex/releases/download/v2.19.0/DxE.deck");
+        Check(Download.MatchesCurrent(same,21900)&&!Download.MatchesCurrent(same,21800)&&!Download.MatchesCurrent(new Uri(same+"?x"),21900)&&!Download.MatchesCurrent(new Uri("https://github.com/unrelated/releases/download/v2.19.0/DxE.deck"),21900),"only canonical unchanged release skips download");
         Check(GitHubUpdates.Version(20100)=="2.1.0","build number formatting");
         Check(GitHubUpdates.Stage(old,cache,0)==20100,"initial public installation");
         Reject(()=>Release.Verify(old),"different channels cannot be mixed");

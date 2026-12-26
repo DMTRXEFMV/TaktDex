@@ -89,7 +89,7 @@ partial class DeckHost {
         live.Save();Publish(live);
     }
     internal static string LiveStatus(){return Status();}
-    internal static string Version(){return version==0?"2.18.0":GitHubUpdates.Version(version);}
+    internal static string Version(){return version==0?"2.19.0":GitHubUpdates.Version(version);}
     internal static void CheckUpdate(){if(github)GitHubUpdates.Check(cache,version,true);else Signal("Check");}
     internal static void CheckPhone(){AndroidUpdate.Requested=true;ThreadPool.QueueUserWorkItem(x=>Connect());}
     static void ShowEditor(int section=-1){
@@ -145,8 +145,18 @@ partial class DeckHost {
     internal static string SharingPanel {
         get{return mode==1&&!paused&&!Transfers.Locked&&DateTime.UtcNow.Ticks-Interlocked.Read(ref last)<50000000?ToolOptions.PanelTag(serial):"";}
     }
-    static volatile string synced217="";
-    internal static string SyncInfo217(string id){return id==synced217?"Параметры получены телефоном · запуск камеры вручную":"Ожидание подтверждения от телефона";}
+    static volatile string synced217="",ack219="",camera219="";
+    internal static string SyncInfo217(string id){
+        if(mode!=1||paused||id!=synced217||ack219!=revision)return "Сохранено на ПК · ждём подтверждения по USB";
+        return camera219=="pending"?"Получено · перезапустите камеру на телефоне":camera219=="error"?"Ошибка сохранения на Android":
+            camera219=="active"?"Применено на устройстве":"Получено панелью · запуск камеры вручную";
+    }
+    internal static string SyncStatus219(){
+        var cfg=current;
+        if(cfg==null)return "Ожидаем профиль";
+        string monitor=powerMessage!=""?"Сон · ошибка Android":!Options.Enabled?"Монитор выключен":!applied?"Сон · ожидаем Android":"Сон · применено";
+        return monitor+"   /   "+(!cfg.Instruments.Sync?"Камера · локально":SyncInfo217(cfg.Instruments.Stamp));
+    }
     static string SaveAway(string rev,string[] fields){
         string answer="stale";
         settingsContext.Send(_=>{
@@ -167,8 +177,11 @@ partial class DeckHost {
         return answer;
     }
     static string Tool(string rev,string op){
-        if(op=="received217"&&rev==revision&&!paused&&current.Instruments.Sync){
-            synced217=current.Instruments.Stamp;return "ok";
+        if(rev==revision&&!paused&&Regex.IsMatch(op,@"^ready219/[0-9]{1,5}$")){
+            return Performance219.Confirm(int.Parse(op.Substring(9)));
+        }
+        if((op=="received217"||Regex.IsMatch(op,@"^received219/(idle|active|pending|error)$"))&&rev==revision&&!paused&&current.Instruments.Sync){
+            synced217=current.Instruments.Stamp;camera219=op=="received217"?"idle":op.Substring(12);ack219=rev;return "ok";
         }
         if(op.StartsWith("presence/",StringComparison.Ordinal)&&rev==revision&&!paused){
             string[] p=op.Split('/');long serialNo;int condition,seconds,scene=0;
@@ -189,6 +202,16 @@ partial class DeckHost {
                 awayPause.Checked=op=="display/pause";answerPause="ok";
             },null);
             return answerPause;
+        }
+        if(op=="measure219"||op=="speed219"){
+            if(op=="measure219")Performance219.Begin();
+            return Performance219.Json();
+        }
+        if(Regex.IsMatch(op,@"^timing219/[1245]/[0-9]{1,5}/[0-9]{1,5}$")){
+            Performance219.Transition(fields[1],int.Parse(fields[2]),int.Parse(fields[3]));return "ok";
+        }
+        if(Regex.IsMatch(op,@"^frames219/[0-9]{1,4}/[0-9]{1,4}$")){
+            Performance219.Video(int.Parse(fields[1]),int.Parse(fields[2]));return "ok";
         }
         if(op=="diagnosis")return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(
             new{version=Version(),native=mode==1,channel=UsbSummary(),away=AwayDesktop.Summary,paused=AwayDesktop.Paused,
@@ -216,18 +239,21 @@ partial class DeckHost {
         return answer;
     }
     static void Sample(){
+        int cpu;uint load;
+        if(!Core219.Metrics(ref oldIdle,ref oldTotal,out cpu,out load)){
         ulong idle,k,u;
         if(!GetSystemTimes(out idle,out k,out u))return;
         ulong total=k+u;
-        int cpu=(int)Math.Round(100.0*(1.0-(double)(idle-oldIdle)/Math.Max(1UL,total-oldTotal)));
+        cpu=(int)Math.Round(100.0*(1.0-(double)(idle-oldIdle)/Math.Max(1UL,total-oldTotal)));
         oldIdle=idle;oldTotal=total;
+        Memory m=new Memory();m.Size=(uint)Marshal.SizeOf(m);GlobalMemoryStatusEx(ref m);load=m.Load;
+        }
         Games.Sample();
         if(!paused){
             ExistingWindow.SampleRecent();Players.CheckPlayback();
             Adjust(false,"");Adjust(true,"");
         }else PanelActions.Clear();
-        Memory m=new Memory();m.Size=(uint)Marshal.SizeOf(m);GlobalMemoryStatusEx(ref m);
-        state=String.Format(CultureInfo.InvariantCulture,"{{\"cpu\":{0},\"ram\":{1},\"time\":\"{2:HH:mm}\",\"host\":\"{3}\"}}",Math.Max(0,Math.Min(100,cpu)),m.Load,DateTime.Now,host);
+        state=String.Format(CultureInfo.InvariantCulture,"{{\"cpu\":{0},\"ram\":{1},\"time\":\"{2:HH:mm}\",\"host\":\"{3}\"}}",Math.Max(0,Math.Min(100,cpu)),load,DateTime.Now,host);
     }
     static string Adb(string args,int ms){
         using(Process p=new Process()){
@@ -277,6 +303,7 @@ partial class DeckHost {
                 return;
             }
             if(serial=="")serial=match[0].Groups[1].Value;
+            if(activate||configPending||AndroidUpdate.Requested)Performance219.Found();
             string line=Device("reverse --list");
             string pair=endpoint+" tcp:"+port;
             if(!MatchesBinding(line,pair)){
@@ -287,6 +314,7 @@ partial class DeckHost {
                 try{RecordBinding();}catch{}
                 handshake.Reset();Usb("Туннель USB готов");
             }
+            Performance219.Tunnel();
             long beat=Interlocked.Read(ref last);
             if(handshake.Retry(DateTime.UtcNow.Ticks,beat>0,!activate&&!paused&&MonitorOn&&Options.Wake&&mode==1)){
                 activate=true;Usb("Нет ответа панели · повтор запуска");
@@ -298,13 +326,15 @@ partial class DeckHost {
             }
             if((activate||configPending||AndroidUpdate.Requested)&&!done){
                 activate=false;
-                bool installed=Device("shell pm path "+pkg).Contains("package:");
+                var dump=InstallCommand("shell dumpsys package "+pkg,6500);
+                int code=AndroidUpdate.InstalledCode(dump);
+                bool installed=code>0||Device("shell pm path "+pkg).Contains("package:");
                 if(github){
                     bool manual=AndroidUpdate.Requested;AndroidUpdate.Requested=false;
-                    installed=AndroidUpdate.Ensure(folder,serial,installed,manual,Release.Root,InstallCommand);
+                    installed=AndroidUpdate.Ensure(folder,serial,installed,manual,Release.Root,InstallCommand,code);
                 }
                 if(!installed){mode=2;configPending=false;canManage=false;activate=true;Usb("Ожидание доступности APK");return;}
-                int code=AndroidUpdate.InstalledCode(InstallCommand("shell dumpsys package "+pkg,6500));
+                if(code<AndroidUpdate.VersionCode)code=AndroidUpdate.InstalledCode(InstallCommand("shell dumpsys package "+pkg,6500));
                 canManage=code>=6;canReport=code>=7;
                 if(configPending||!applied&&Options.Enabled)ConfigureMonitor();
                 mode=1;ReadBattery();
@@ -312,7 +342,7 @@ partial class DeckHost {
                 bool wake=MonitorOn&&(Options.Wake||forceWake);forceWake=false;
                 if(wake)PulseWake();
                 if(paused||done)return;
-                PanelActions.Clear();PurgeTransfers();token=Secret();videoTicket=Secret();
+                PanelActions.Clear();PurgeTransfers();ack219="";token=Secret();videoTicket=Secret();
                 long previousBeat=Interlocked.Exchange(ref last,0);
                 if(previousBeat>0)Interlocked.Exchange(ref lastResponse,previousBeat);
                 lock(logGate)launchTime.Sent(Stopwatch.GetTimestamp());
@@ -412,6 +442,8 @@ partial class DeckHost {
             default:return "Нет данных";
         }
     }
+    static byte[] Header219(int status,bool home){return Encoding.ASCII.GetBytes("HTTP/1.1 "+(status==200?"200 OK":status==409?"409 Conflict":"403 Forbidden")+"\r\nConnection: close\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Type: "+(home?"text/html":"text/plain")+"; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: ");}
+    static readonly byte[] HomeHeader=Header219(200,true),OkHeader=Header219(200,false),StaleHeader=Header219(409,false),DeniedHeader=Header219(403,false);
     static void Serve(TcpClient c){
         using(c)try{
             c.ReceiveTimeout=1700;c.SendTimeout=1700;
@@ -600,9 +632,11 @@ partial class DeckHost {
                     }
                 });
             }
+            var prefix=home?HomeHeader:status==200?OkHeader:status==409?StaleHeader:DeniedHeader;
+            if(Core219.Send(stream,body,prefix))return;
             byte[] data=Encoding.UTF8.GetBytes(body);
-            byte[] header=Encoding.ASCII.GetBytes("HTTP/1.1 "+(status==200?"200 OK":status==409?"409 Conflict":"403 Forbidden")+"\r\nConnection: close\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'\r\nX-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nContent-Type: "+(home?"text/html":"text/plain")+"; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: "+data.Length+"\r\n\r\n");
-            stream.Write(header,0,header.Length);stream.Write(data,0,data.Length);
+            var end=Encoding.ASCII.GetBytes(data.Length+"\r\n\r\n");
+            stream.Write(prefix,0,prefix.Length);stream.Write(end,0,end.Length);stream.Write(data,0,data.Length);
         }catch{}
     }
     static void Listen(){
@@ -622,6 +656,7 @@ partial class DeckHost {
         return DateTime.UtcNow.Ticks-Interlocked.Read(ref last)<50000000?"Панель подключена":"Ожидание панели";
     }
     [STAThread]static void Main(string[] args){
+        if(args.Length==1&&args[0]=="--display-worker"){Environment.ExitCode=AwayDesktop.RunWorker();return;}
         bool verify=args.Length==1&&args[0]=="--startup-check";
         string ns=verify?@"Local\DXE.Probe."+Guid.NewGuid().ToString("N")+".":@"Local\DXE.";
         StudioWindow.EnableDpi();
@@ -759,6 +794,7 @@ partial class DeckHost {
                 if(wakeSignal.WaitOne(0))WakePanel();
                 for(int i=0;i<switches.Length;i++)if(switches[i].WaitOne(0))Page(modes[i]);
                 if(power.Tick(DateTime.UtcNow))SyncPower();
+                Performance219.Tick(mode==1&&!paused?Volatile.Read(ref batteryTenths):-1000);
                 if(tick%30==0&&!paused)ReadBattery();
                 if(tick%300==10&&!paused)RefreshEnergy(0);
                 if((managed||github)&&tick==0)Signal("Ready");
@@ -786,7 +822,7 @@ partial class DeckHost {
                     }
                 }
                 if(tick%10==0)ThreadPool.QueueUserWorkItem(x=>DailyStats.Flush(false));
-                Telemetry.Retire(paused||mode!=1||!current.Instruments.NativeTelemetry);GpuMeter.Retire();Sample();if(++tick%2==0){RefreshHtml();CheckConfig();}if(tick%4==0&&(activate||configPending||DateTime.UtcNow.Ticks-Interlocked.Read(ref last)>40000000))ThreadPool.QueueUserWorkItem(x=>Connect());
+                Telemetry.Retire(paused||mode!=1||!current.Instruments.NativeTelemetry);GpuMeter.Retire();Sample();if(++tick%2==0){RefreshHtml();CheckConfig();}if(activate||configPending||tick%2==0&&DateTime.UtcNow.Ticks-Interlocked.Read(ref last)>26000000)ThreadPool.QueueUserWorkItem(x=>Connect());
                 status.Text=tray.Text="TaktDex · "+Status();
             };
             if(verify){Environment.ExitCode=12;timer.Interval=50;}

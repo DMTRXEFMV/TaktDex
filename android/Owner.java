@@ -23,6 +23,38 @@ final class Owner {
     synchronized void spent(long ns){extraMicros+=Math.max(0,ns/1000);}
     private long started,last;
     private boolean capture;
+    // One trial per approach (>= 1.8 s absence) or explicit next trial. Local session only.
+    private int trials,unsure,correct,falseMatch,falseReject,low,multiple,rated,decision;
+    private long trialStart,absentSince;
+    private final long[] times=new long[64];
+    private int timed;
+    private void nextTrial(){decision=rated=0;trialStart=absentSince=0;}
+    private void clearStats(){
+        nextTrial();observed=ambiguous=trials=unsure=correct=falseMatch=falseReject=low=multiple=timed=0;
+        extraMicros=0;Arrays.fill(times,0);
+    }
+    private void record(long now){
+        if(pending!=null||enrolled==null&&count>0)return;
+        if(state==EMPTY){
+            if(absentSince==0)absentSince=now;
+            if(now-absentSince>=1800)nextTrial();
+            return;
+        }
+        absentSince=0;
+        if(decision!=0)return;
+        if(trialStart==0)trialStart=now;
+        if(state!=SAME&&state!=OTHER&&now-trialStart<3000)return;
+        trials++;decision=state;
+        if(state==DARK)low++;
+        if(state==MANY)multiple++;
+        if(state!=SAME&&state!=OTHER)unsure++;
+        else times[timed++%times.length]=Math.max(0,now-trialStart);
+    }
+    private long percentile(){
+        if(timed==0)return -1;
+        long[] sorted=Arrays.copyOf(times,Math.min(timed,times.length));
+        Arrays.sort(sorted);return sorted[(sorted.length*95-1)/100];
+    }
     private int state=OFF;
     // In-memory test instance, with no camera or storage access.
     Owner(){file=null;prefs=null;enabled=true;pending=new byte[3*DIM];capture=true;}
@@ -64,12 +96,18 @@ final class Owner {
     synchronized void reset(){
         if(pending!=null&&file!=null)enabled=file.getBaseFile().exists()&&prefs.getBoolean("on",false);
         wipe(pending);wipe(enrolled);enrolled=pending=null;
-        capture=false;count=hits=previous=0;last=0;state=enabled?UNAVAILABLE:OFF;
+        nextTrial();capture=false;count=hits=previous=0;last=0;state=enabled?UNAVAILABLE:OFF;
     }
     synchronized boolean command(String cmd,boolean training){
         switch(cmd){
+        case "owner:stats":clearStats();return true;
+        case "owner:next":if(!enabled||pending!=null)return false;nextTrial();hits=0;state=UNKNOWN;return true;
+        case "owner:yes":case "owner:no":
+            if(!enabled||rated!=0||(decision!=SAME&&decision!=OTHER))return false;
+            if(cmd.equals("owner:yes"))correct++;else if(decision==SAME)falseMatch++;else falseReject++;
+            rated=1;return true;
         case "owner:clear":
-            reset();enabled=false;state=OFF;prefs.edit().clear().apply();observed=ambiguous=0;extraMicros=0;
+            reset();enabled=false;state=OFF;prefs.edit().clear().apply();clearStats();
             try{file.delete();store().deleteEntry(ALIAS);if(file.getBaseFile().exists())throw new IOException();}
             catch(Exception e){state=FAILED;return false;}
             return true;
@@ -90,7 +128,8 @@ final class Owner {
     }
     synchronized String summary(boolean running){
         int status=state==FAILED?FAILED:!enabled?OFF:!running||android.os.SystemClock.elapsedRealtime()-lastFrame>4000?UNAVAILABLE:state;
-        return "["+status+","+(file.getBaseFile().exists()?1:0)+","+(pending==null?-1:count)+","+(capture?1:0)+","+observed+","+ambiguous+","+(extraMicros/Math.max(1,observed))+"]";
+        return "["+status+","+(file.getBaseFile().exists()?1:0)+","+(pending==null?-1:count)+","+(capture?1:0)+","+observed+","+ambiguous+","+(extraMicros/Math.max(1,observed))+
+          ","+trials+","+unsure+","+correct+","+falseMatch+","+falseReject+","+low+","+multiple+","+percentile()+","+decision+","+rated+","+(Pixels219.available?1:0)+"]";
     }
     synchronized boolean enrolling(){return pending!=null;}
     synchronized void failed(){reset();enabled=false;state=FAILED;}
@@ -140,6 +179,11 @@ final class Owner {
     }
     synchronized void observe(float[] img,float[] raw,java.nio.ByteBuffer scores,int best,long now)throws Exception{
         if(!enabled)return;
+        boolean trial=pending==null;
+        try{observeFrame(img,raw,scores,best,now);}
+        finally{if(trial)record(now);}
+    }
+    private void observeFrame(float[] img,float[] raw,java.nio.ByteBuffer scores,int best,long now)throws Exception{
         observed++;lastFrame=now;
         boolean take=capture;capture=false;
         if(best<0){state=EMPTY;hits=0;return;}
@@ -157,7 +201,7 @@ final class Owner {
                     if(count>0&&score(v,pending,0)<.59){ambiguous++;return;}
                     System.arraycopy(v,0,pending,count*DIM,DIM);
                     if(++count==3){
-                        save();enrolled=pending;pending=null;count=0;
+                        save();clearStats();enrolled=pending;pending=null;count=0;
                         prefs.edit().putBoolean("on",true).apply();
                     }
                 }

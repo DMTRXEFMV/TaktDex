@@ -35,6 +35,8 @@ internal static class WeekIndex {
     static int errors;
     static void Parse(Counter c,byte[] line,int len,long cutoff,JavaScriptSerializer js){
         if(len<80||line[0]!=123)return;
+        var row=Core219.Scan(line,len,len,false);
+        if(row!=null){if(row[12]>0)c.Add(row[12]/1000,row[13],cutoff);return;}
         var prefix=Encoding.UTF8.GetString(line,0,Math.Min(256,len));
         if(!prefix.Contains(@"""type"":""event_msg"",""payload"":{""type"":""token_count"""))return;
         try{

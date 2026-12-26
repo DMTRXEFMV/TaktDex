@@ -77,12 +77,12 @@ public sealed class DisplayPlan {
 
 // These are optional high resolution assets, separate from the signed app and its size limits.
 internal static class HorizonFilm {
-    internal static readonly string[] Files={"Horizon-4K-3840x2160-60.mp4","Horizon-Panorama-3840x1080-60.mp4"};
-    internal static readonly string[] Digest={"971BD95FF6CA72094FB31B3DB620383E95D147C430B12176495F6B7657834C13","4DA9011B34FE438602DE1CC1A2FAF103A0461BD643DFCA4DC502FD9B61CD4772"};
-    static readonly long[] Sizes={145014797,49430842};
-    static readonly object[] gates={new object(),new object()};
-    static readonly DateTime[] verified=new DateTime[2],retry=new DateTime[2];
-    static readonly string[] status={"",""};
+    internal static readonly string[] Files={"Horizon-4K-3840x2160-60.mp4","Horizon-Panorama-3840x1080-60.mp4","Horizon-1920x1080-60.mp4","Horizon-2880x810-60.mp4","Horizon-1920x1080-30.mp4","Horizon-2880x810-30.mp4","Horizon-3840x2160-60.mp4","Horizon-3840x1080-60.mp4"};
+    internal static readonly string[] Digest={"971BD95FF6CA72094FB31B3DB620383E95D147C430B12176495F6B7657834C13","4DA9011B34FE438602DE1CC1A2FAF103A0461BD643DFCA4DC502FD9B61CD4772","7AC4908487E808CDB428A355E58E1DADFF0C3E5BFB3FECBDEA92103C4B82EA18","FB209219D1A368F358B7FB0D9C6AC41421585583B49C02A71BE5338B01783D13","92DBFF20CDE06BAD26E94A9EB82226EB180120F9C112B0A2DEC1B5EECC690870","9C29B3377F0903D3EA739CDBC50FA05B2DF2759EE176DFD299B85D160E4271CD","09A5C45639F17B3481E0DF2EF11CF3C8D6B37847B3F1773FCFFCED105BB22F64","C4706B6D3728B1B3A459E883D32D445EAF89D599E388BAF19AC21EF03C17B436"};
+    static readonly long[] Sizes={145014797,49430842,45483386,30005311,48186263,30647591,151904924,51849719};
+    static readonly object[] gates=Enumerable.Range(0,Files.Length).Select(i=>new object()).ToArray();
+    static readonly DateTime[] verified=new DateTime[Files.Length],retry=new DateTime[Files.Length];
+    static readonly string[] status=new string[Files.Length];
     internal static string State(bool span){return status[span?1:0];}
     internal static bool Valid(string name,int i){
         var file=new FileInfo(name);
@@ -90,9 +90,20 @@ internal static class HorizonFilm {
         using(var input=file.OpenRead())using(var hash=SHA256.Create())
             return BitConverter.ToString(hash.ComputeHash(input)).Replace("-","")==Digest[i];
     }
-    internal static void Prepare(bool span){ThreadPool.QueueUserWorkItem(x=>Get(span));}
-    internal static string Get(bool span){
-        int i=span?1:0;
+    internal static int Select(bool span,int rate,int width){
+        if(rate!=1&&width>(span?4200:2560))return span?7:6;
+        return (rate==1?4:2)+(span?1:0);
+    }
+    internal static bool Padded(string path){return Array.IndexOf(Files,Path.GetFileName(path))>=2;}
+    internal static void Prepare(bool span,int rate,int width){ThreadPool.QueueUserWorkItem(x=>Get(span,rate,width));}
+    internal static string Get(bool span,int rate,int width){
+        int i=Select(span,rate,width),s=span?1:0;
+        var result=Fetch(i);
+        if(result==null&&i!=s)result=Fetch(s);
+        status[s]=result==null?"Горизонт · проверьте соединение":Path.GetFileNameWithoutExtension(result);
+        return result;
+    }
+    static string Fetch(int i){
         lock(gates[i]){
             string dir=Path.Combine(Release.Root,"Scenes"),file=Path.Combine(dir,Files[i]);
             string tmp=file+"."+Guid.NewGuid().ToString("N")+".part";
@@ -105,7 +116,7 @@ internal static class HorizonFilm {
                 if(DateTime.UtcNow<retry[i])return null;
                 status[i]="Загружаем «Горизонт»…";
                 ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
-                Uri url=new Uri("https://github.com/DMTRXEFMV/TaktDex/releases/download/v2.16.0/"+Files[i]);
+                Uri url=new Uri("https://github.com/DMTRXEFMV/TaktDex/releases/download/"+(i<2?"v2.16.0/":"v2.19.0/")+Files[i]);
                 for(int attempt=0;attempt<6;attempt++){
                     if(!Download.Allowed(url,false))throw new InvalidDataException();
                     var req=(HttpWebRequest)WebRequest.Create(url);

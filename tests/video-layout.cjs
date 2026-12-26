@@ -9,7 +9,17 @@ const sandbox = {
   location: { hash: '' }, sessionStorage: {}, history: { replaceState() {} }, setInterval() {}
 };
 vm.runInNewContext(script, sandbox, { timeout: 1000 });
+for(const ratio of [1,2]){
+  sandbox.window.devicePixelRatio=ratio;
+  for(const left of [0,55]){
+    vm.runInNewContext('cut219={left:'+left+',right:'+(55-left)+'}',sandbox);
+    const guard=sandbox.clockInset219(1600/ratio,720/ratio);
+    assert.ok(guard*ratio>=left+12);
+  }
+}
 const frame = (...args) => Object.values(sandbox.frameFor(...args));
+assert.match(panel,/\.idle\.side \.clocktext\{[^}]*justify-content:flex-start;[^}]*padding-top:4\.5vh/);
+assert.match(panel,/const size=side\?Math\.min\(f\.x,h\*\.93\)/);
 assert.deepEqual(frame(1600,720,1920,1080,false),['side',320,0,1280,720]);
 assert.deepEqual(frame(1600,720,1920,1080,true),['center',160,0,1280,720]);
 assert.deepEqual(frame(1280,800,1920,1080,false),['top',0,80,1280,720]);

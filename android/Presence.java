@@ -19,6 +19,11 @@ final class Presence implements AutoCloseable {
     boolean visible(HandModel camera){return visible(camera,null,0);}
     boolean visible(HandModel camera,Owner observer,long now){
         int w=camera.width,h=camera.height,k=0;float scale=Math.max(w,h)/128f;
+        input.clear();
+        boolean watching=observer!=null&&observer.active();
+        if(Pixels219.prepare(camera,input,128,w*.5f,h*.5f,scale,0,true)){
+            if(watching)input.asFloatBuffer().get(values);
+        }else{
         for(int y=0;y<128;y++)for(int x=0;x<128;x++){
             int ix=(int)((x-63.5f)*scale+w*.5f),iy=(int)((y-63.5f)*scale+h*.5f);
             int c=camera.pixel(ix,iy);
@@ -26,8 +31,9 @@ final class Presence implements AutoCloseable {
             values[k++]=((c>>8)&255)/127.5f-1;
             values[k++]=(c&255)/127.5f-1;
         }
-        input.rewind();input.asFloatBuffer().put(values);scores.clear();
-        boolean watching=observer!=null&&observer.active();
+        input.asFloatBuffer().put(values);
+        }
+        input.rewind();scores.clear();
         if(watching){
             if(boxes==null)boxes=new float[896*16];
             bounds.clear();output.put(0,bounds);

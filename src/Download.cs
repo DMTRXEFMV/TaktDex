@@ -19,7 +19,13 @@ internal static class Download {
     internal static byte[] Fetch(bool google){return Fetch(google,null);}
     internal static byte[] Fetch(bool google,Action<string> trace){return Read(google?Sdk:Latest,google,trace);}
     internal static byte[] Scene(string url){return Read(url,false,null);}
-    static byte[] Read(string url,bool google,Action<string> trace){
+    internal static bool MatchesCurrent(Uri uri,int current){
+        return current>0&&Allowed(uri,false)&&uri.AbsoluteUri=="https://github.com/DMTRXEFMV/TaktDex/releases/download/v"+GitHubUpdates.Version(current)+"/DxE.deck";
+    }
+    internal static byte[] Background(int current,Func<bool> intact,Action<string> trace){
+        return Read(Latest,false,trace,current,intact);
+    }
+    static byte[] Read(string url,bool google,Action<string> trace,int current=0,Func<bool> intact=null){
         ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
         Uri uri=new Uri(url);
         var clock=Stopwatch.StartNew();
@@ -35,11 +41,16 @@ internal static class Download {
                 int code=(int)res.StatusCode;
                 if(trace!=null)trace("HTTP "+code+" after "+clock.ElapsedMilliseconds+"ms");
                 if(code==301||code==302||code==303||code==307||code==308){
-                    uri=new Uri(uri,res.Headers["Location"]);continue;
+                    uri=new Uri(uri,res.Headers["Location"]);
+                    if(i==0&&!google&&code==302&&MatchesCurrent(uri,current)&&intact!=null&&intact()){
+                        if(trace!=null)trace("Latest matches verified package. Download skipped.");
+                        return Unchanged;
+                    }
+                    continue;
                 }
                 if(code!=200||res.ContentLength>Release.Limit)throw new InvalidDataException("Ответ сервера");
                 using(var stream=res.GetResponseStream())
-                using(var output=new MemoryStream()){
+                using(var output=new MemoryStream((int)Math.Max(0,res.ContentLength))){
                     byte[] buf=new byte[32768];int n;
                     while((n=stream.Read(buf,0,buf.Length))>0){
                         if(output.Length+n>Release.Limit)throw new InvalidDataException("Размер пакета");
@@ -48,10 +59,11 @@ internal static class Download {
                     }
                     if(res.ContentLength>=0&&res.ContentLength!=output.Length)throw new EndOfStreamException();
                     if(trace!=null)trace("Received "+output.Length+" bytes in "+clock.ElapsedMilliseconds+"ms");
-                    return output.ToArray();
+                    return output.Length==output.Capacity?output.GetBuffer():output.ToArray();
                 }
             }
         }
         throw new InvalidDataException("Слишком много перенаправлений");
     }
+    internal static readonly byte[] Unchanged=new byte[0];
 }

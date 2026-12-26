@@ -68,7 +68,10 @@ internal static partial class AwayDesktop {
             }
             var brush=new DrawingBrush(img){Stretch=Stretch.Fill};
             using(var g=Image.RenderOpen()){
-                g.DrawRectangle(brush,null,new Rect(crop.X-Bounds.X,crop.Y-Bounds.Y,crop.Width,crop.Height));
+                var area=new Rect(crop.X-Bounds.X,crop.Y-Bounds.Y,crop.Width,crop.Height);
+                var video=img as VideoDrawing;
+                if(video==null)g.DrawRectangle(brush,null,area);
+                else g.DrawVideo(video.Player,area);
             }
             if(fade)brush.BeginAnimation(Brush.OpacityProperty,new DoubleAnimation(.14,1,TimeSpan.FromMilliseconds(440)){FillBehavior=FillBehavior.Stop});
         }
@@ -98,6 +101,54 @@ internal static partial class AwayDesktop {
         internal int Kind,Stock,Interval,Index;
         internal Drawing Sample;
         internal MediaPlayer Movie;
+        MediaPlayer spare;
+        bool primed,startedNext,overlap;
+        string file219;
+        long startNext,inspect;
+        // The extra second is a copy of the beginning. Keep the old image on
+        // screen while the other decoder starts. Reuse the same pair on every lap.
+        internal void Loop(){
+            if(!Playing||Movie==null||!overlap||!Current||Now<inspect)return;
+            double ms=Movie.Position.TotalMilliseconds;
+            inspect=Now+(long)Math.Max(0,Math.Min(500,21000-ms));
+            if(ms<21100)return;
+            if(spare==null){
+                var next=spare=Player();
+                next.Open(new Uri(file219,UriKind.Absolute));next.Pause();return;
+            }
+            if(!primed)return;
+            if(!startedNext&&ms>=23990){
+                startedNext=true;startNext=Now;spare.Play();return;
+            }
+            if(!startedNext||Now-startNext<120||spare.Position.TotalMilliseconds<45)return;
+            var old=Movie;
+            Movie=spare;spare=old;startedNext=false;
+            Frame(Movie);
+            // Release the outgoing surface only after WPF has committed the new one.
+            var retire=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(140)};
+            retire.Tick+=(s,e)=>{retire.Stop();if(Current&&spare==old){old.Pause();old.Position=TimeSpan.Zero;}};
+            retire.Start();
+        }
+        void Frame(MediaPlayer movie){
+            Present(new VideoDrawing{Player=movie,Rect=new Rect(0,0,movie.NaturalVideoWidth,movie.NaturalVideoHeight)},"Видео без звука",false);
+        }
+        MediaPlayer Player(){
+            var movie=new MediaPlayer{IsMuted=true,Volume=0,ScrubbingEnabled=true};
+            movie.MediaOpened+=(s,e)=>{
+                if(!Current)return;
+                if(spare==movie){primed=true;movie.Pause();movie.Position=TimeSpan.Zero;return;}
+                if(Movie!=movie)return;
+                if(movie.NaturalVideoWidth<1||movie.NaturalVideoHeight<1){Missing();return;}
+                Playing=true;Frame(movie);
+            };
+            movie.MediaFailed+=(s,e)=>{
+                if(!Current)return;
+                if(movie==Movie)Missing();
+                else if(movie==spare){overlap=false;spare=null;movie.Close();}
+            };
+            movie.MediaEnded+=(s,e)=>{if(Current&&movie==Movie){movie.Position=TimeSpan.Zero;movie.Play();}};
+            return movie;
+        }
         internal string[] Slides;
         internal long Due,Deadline;
         internal bool Busy,Playing;
@@ -111,7 +162,8 @@ internal static partial class AwayDesktop {
             Snapshot();
         }
         internal void Clear(){
-            var movie=Movie;Movie=null;Playing=false;
+            var movie=Movie;Movie=null;Playing=primed=startedNext=overlap=false;
+            var alt=spare;spare=null;if(alt!=null)try{alt.Close();}catch{}
             if(movie!=null)try{movie.Close();}catch{}
         }
         internal void Missing(){
@@ -125,16 +177,9 @@ internal static partial class AwayDesktop {
         internal void Video(string path){
             if(!Current)return;
             if(String.IsNullOrEmpty(path)||!DisplayScene.Accept(path,false)||!File.Exists(path)){Missing();return;}
-            var movie=Movie=new MediaPlayer{IsMuted=true,Volume=0};
+            file219=path;overlap=Kind==5&&HorizonFilm.Padded(path);
+            var movie=Movie=Player();
             Deadline=Now+12000;
-            movie.MediaOpened+=(s,e)=>{
-                if(!Current||movie!=Movie)return;
-                if(movie.NaturalVideoWidth<1||movie.NaturalVideoHeight<1){Missing();return;}
-                Playing=true;
-                Present(new VideoDrawing{Player=movie,Rect=new Rect(0,0,movie.NaturalVideoWidth,movie.NaturalVideoHeight)},"Видео без звука",false);
-            };
-            movie.MediaFailed+=(s,e)=>{if(Current&&movie==Movie)Missing();};
-            movie.MediaEnded+=(s,e)=>{if(Current&&movie==Movie){movie.Position=TimeSpan.Zero;movie.Play();}};
             try{movie.Open(new Uri(path,UriKind.Absolute));movie.Play();}catch{Missing();}
         }
         internal void StockFilm(int id){
@@ -161,7 +206,8 @@ internal static partial class AwayDesktop {
             if(Kind==5){
                 bool wide=span;
                 Present(RenderImage(Looks.Resource(wide?"horizon-wide.png":"horizon.png")),"Открываем «Горизонт»",false);
-                Fetch(()=>HorizonFilm.Get(wide));return;
+                int rate=plan.Rate,width=(int)views.Where(v=>v.Source==this).Max(v=>v.Area.Width);
+                Fetch(()=>HorizonFilm.Get(wide,rate,width));return;
             }
             if(Kind>=1&&Kind<=4){StockFilm(Scenes.Ids[Kind-1]);return;}
             if(Kind==9){Panel();return;}
@@ -170,7 +216,7 @@ internal static partial class AwayDesktop {
         }
         internal void Panel(){
             if(Scenes.Ids.Contains(panelScene))StockFilm(panelScene);
-            else if(panelScene==3||panelScene==6)Local(Games.Copy().FileFor(panelScene));
+            else if(panelScene==3||panelScene==6)Local(localPanelFile??Games.Copy().FileFor(panelScene));
             else Missing();
         }
         internal void Local(string file){
@@ -179,6 +225,7 @@ internal static partial class AwayDesktop {
             else {Slides=new[]{file};ReadPicture();}
         }
         internal void ReadPicture(){
+            int width=(int)Math.Min(3840,Math.Max(640,views.Where(v=>v.Source==this).Select(v=>Math.Max(v.Area.Width,v.Area.Height*1.78)).DefaultIfEmpty(2560).Max()));
             Busy=true;
             System.Threading.ThreadPool.QueueUserWorkItem(_=>{
                 Drawing img=null;
@@ -197,7 +244,7 @@ internal static partial class AwayDesktop {
                         try{
                             var file=new FileInfo(f);
                             if((file.Attributes&(FileAttributes.ReparsePoint|FileAttributes.Offline|FileAttributes.Hidden))!=0||file.Length>32*1024*1024)continue;
-                            img=RenderImage(File.ReadAllBytes(f),3840);img.Freeze();break;
+                            img=RenderImage(File.ReadAllBytes(f),width);img.Freeze();break;
                         }catch{img=null;}
                     }
                 }catch{}
@@ -252,13 +299,14 @@ internal static partial class AwayDesktop {
     static long first217,previous217,gap217,count217,over217,start217;
     internal static volatile string Last217="Тест ещё не запускался";
     static void Render217(object sender,EventArgs e){
+        foreach(var f in feeds)f.Loop();
         long now=Now;
         if(first217==0)first217=now;
         if(previous217>0){long dt=now-previous217;gap217=Math.Max(gap217,dt);if(dt>38)over217++;count217++;}
         previous217=now;
     }
     static void StartFilms(){
-        if(preview){
+        if(preview||Child){
             first217=previous217=gap217=count217=over217=0;start217=Now;
             CompositionTarget.Rendering+=Render217;
         }
@@ -289,6 +337,9 @@ internal static partial class AwayDesktop {
         effects.Interval=TimeSpan.FromMilliseconds(plan.Rate==1?33:16);
         effects.Tick+=MoveParticles;effects.Start();
     }
+    static readonly SolidColorBrush[] stars219=Enumerable.Range(0,128).Select(alpha=>{
+        var brush=new SolidColorBrush(Color.FromArgb((byte)alpha,255,255,255));brush.Freeze();return brush;
+    }).ToArray();
     static void MoveParticles(object s,EventArgs e){
         if(!Visible||effects==null)return;
         long ms=Now;
@@ -319,7 +370,11 @@ internal static partial class AwayDesktop {
                     if(px< -4||py< -24||px>v.Bounds.Width+5||py>v.Bounds.Height+2)continue;
                     double r=.6+1.15*depth*depth;
                     double alpha=type==4?.68*Math.Min(1,2*py/v.Area.Height):type==3?.32+.17*Math.Sin(a+i):type==2?.64:.23;
-                    g.PushOpacity(alpha*(.22+.78*depth)*(1.0-v.Dim/100.0));
+                    double opacity=alpha*(.22+.78*depth)*(1.0-v.Dim/100.0);
+                    if(type==3){
+                        g.DrawEllipse(stars219[(int)(opacity*255)],null,new Point(px,py),r,r);continue;
+                    }
+                    g.PushOpacity(opacity);
                     if(type==1)g.DrawLine(new Pen(colors[type],r*.72),new Point(px,py),new Point(px-2.6*r,py+14*r));
                     else g.DrawEllipse(colors[type],null,new Point(px,py),r,r);
                     g.Pop();

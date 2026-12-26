@@ -42,8 +42,8 @@ internal static class Release {
             foreach(string file in magic==PublicMagic?PublicFiles:Files){
                 int len=br.ReadInt32();
                 if(len<1||len>ms.Length-ms.Position)throw new InvalidDataException("Размер файла");
-                var buf=br.ReadBytes(len);
-                if(dest!=null)File.WriteAllBytes(Path.Combine(dest,file),buf);
+                if(dest==null)ms.Position+=len;
+                else File.WriteAllBytes(Path.Combine(dest,file),br.ReadBytes(len));
             }
             if(ms.Position!=ms.Length)throw new InvalidDataException("Состав пакета");
         }

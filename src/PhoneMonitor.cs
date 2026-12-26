@@ -91,6 +91,7 @@ partial class DeckHost {
         return count<2?"Панель ответила":count==2?"Подключено со второй попытки":"Подключено · попыток "+count;
     }
     static void PanelReady(){
+        Performance219.Panel();
         lock(logGate){
             connectionSeconds=launchTime.Ready(System.Diagnostics.Stopwatch.GetTimestamp());
             if(connectionSeconds>0&&connectionSeconds<300)DailyStats.Count(d=>{d.boot+=(int)(connectionSeconds*1000);d.bootSamples++;});
@@ -120,6 +121,7 @@ partial class DeckHost {
             if(state.StartsWith("Запуск TaktDex")||state=="Повторное подключение"||state=="Пробуждение"||state=="Возобновление Windows"||
                 state=="Туннель USB готов"&&(usbState=="Ожидание USB"||usbState=="Другое устройство"||usbState=="Ожидание разрешения USB"))
                 {launchTime.Reset();connectionSeconds=-1;}
+            if(state.StartsWith("Запуск TaktDex")||state=="Повторное подключение"||state=="Пробуждение"||state=="Возобновление Windows"||state=="Ожидание USB")Performance219.BeginRoute();
             usbState=state;
             try{
                 Directory.CreateDirectory(Release.Root);
@@ -235,7 +237,7 @@ partial class DeckHost {
     static string PowerJson(){
         var o=Options;
         return new JavaScriptSerializer().Serialize(new{display=PanelDisplay.Current(current,DisplayKey()).Public(),enabled=MonitorOn,asleep=paused,restore=o.ResumePage,
-            brightness=DailyBrightness(),loss=o.Disconnect,hot=warm,temp=Volatile.Read(ref batteryTenths),
+            brightness=DailyBrightness(),loss=o.Disconnect,outside=o.OutsideSeconds,pcLock=o.Lock,measure=Performance219.Running,hot=warm,temp=Volatile.Read(ref batteryTenths),
             idle=o.DimIdle&&MonitorOn&&PcIdle(),idleFor=PcIdleSeconds()});
     }
     static string BackupName(){
@@ -255,8 +257,9 @@ partial class DeckHost {
             string backup=BackupName();
             if(!Options.Enabled&&!File.Exists(backup))return;
             int stay,idle;
-            if(!Int32.TryParse(Shell("settings get global stay_on_while_plugged_in"),out stay)||stay<0||stay>15||
-               !Int32.TryParse(Shell("settings get system screen_off_timeout"),out idle)||idle<=0)
+            var pair=Shell("settings get global stay_on_while_plugged_in; settings get system screen_off_timeout").Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries);
+            if(pair.Length!=2||!Int32.TryParse(pair[0],out stay)||stay<0||stay>15||
+               !Int32.TryParse(pair[1],out idle)||idle<=0)
                 throw new IOException();
             if(Options.Enabled){
                 if(!File.Exists(backup)){
@@ -267,7 +270,7 @@ partial class DeckHost {
                 int target=Options.OutsideSeconds*1000;
                 string value=target.ToString(CultureInfo.InvariantCulture);
                 if(idle!=target)Shell("settings put system screen_off_timeout "+value);
-                if(Shell("settings get system screen_off_timeout")!=value)throw new IOException();
+                if(idle!=target&&Shell("settings get system screen_off_timeout")!=value)throw new IOException();
                 // Keep the original two-field backup readable by previous releases.
                 string appliedFile=backup+".timeout";
                 if(!File.Exists(appliedFile)||File.ReadAllText(appliedFile)!=value)File.WriteAllText(appliedFile,value);

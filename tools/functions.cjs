@@ -46,6 +46,7 @@ for(const [title,items] of data){
    lines.push('| '+[label,desktop,panel,sync].join(' | ')+' |')
    const keys=[]
    for(const group of groups.split(' ')){
+     if(group==='@Session/performance'){if(!read('src/Performance219.cs').includes('static class Performance219')||!app.includes('measure219')||!host.includes('measure219'))throw Error('Missing performance session');keys.push('Windows · Performance219');continue}
      if(group==='@Android/owner.v1'){if(!read('android/Owner.java').includes('"owner.v1"'))throw Error('Missing local storage');keys.push('Android · owner.v1');continue}
      const [model,fields]=group.includes(':')?group.split(':'):['DeckConfig',group]
      for(const name of fields.split(',')){
